@@ -176,3 +176,16 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
 .speed-control { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; color:rgba(255,255,255,.65); font-size:9px; }
 .speed-control strong { color:#f2d5ae; font-size:10px; font-weight:500; }
 .speed-control input { grid-column:1 / -1; width:100%; accent-color:#e9c18e; cursor:pointer; }
+
+/* 모바일 관측 화면 패널 접기/펼치기 */
+.panel-hidden { display:none !important; }
+.panel-toggles { position:absolute; z-index:12; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:7px; width:max-content; max-width:94%; }
+.panel-toggles button { padding:9px 12px; border:1px solid rgba(255,255,255,.24); border-radius:22px; color:#f7f3ec; background:rgba(5,15,28,.78); backdrop-filter:blur(14px); font:inherit; font-size:10px; white-space:nowrap; }
+@media(max-width:700px) {
+ .panel-toggles { bottom:10px; }
+ .panel-toggles button { padding:9px 11px; font-size:10px; }
+ .sky-data { top:72px; bottom:auto; left:4%; max-width:46vw; }
+ .time-panel { right:4%; bottom:58px; width:min(320px,92vw); max-height:52svh; overflow-y:auto; }
+ .look-hint { bottom:52px; left:50%; transform:translateX(-50%); }
+ .bottom-bar { display:none; }
+}
