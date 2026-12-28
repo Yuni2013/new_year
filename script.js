@@ -20,7 +20,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let width = 0, height = 0, dpr = 1;
-  let particles = [];
+  let particles = [];\n  let rockets = [];
   let lastFirework = 0;
   let previewTime = null;
   let lastMidnightBurst = false;
@@ -124,43 +124,139 @@
     }
   }
 
-  function launchFirework(x, y, count = 55) {
-    const hue = [34, 43, 350, 190, 270][Math.floor(Math.random() * 5)];
+  // 로켓이 상승한 뒤 폭발하고, 잔광과 반짝임이 남도록 구성합니다.
+  function launchFirework(x, y, count = 75, style = "peony") {
+    const palette = [42, 48, 188, 202, 278, 338, 8];
+    const hue = palette[Math.floor(Math.random() * palette.length)];
+    const ringOffset = Math.random() * Math.PI * 2;
+
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.1 + Math.random() * 4.1;
+      const angle = style === "ring"
+        ? ringOffset + (Math.PI * 2 * i) / count
+        : Math.random() * Math.PI * 2;
+      const speed = style === "ring"
+        ? 2.5 + Math.random() * .45
+        : style === "willow"
+          ? 1.2 + Math.random() * 2.2
+          : 1.4 + Math.random() * 3.7;
+      const life = style === "willow" ? 95 + Math.random() * 35 : 55 + Math.random() * 38;
+
       particles.push({
-        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        life: 50 + Math.random() * 35, maxLife: 85, hue: hue + (Math.random() * 18 - 9),
-        size: 1 + Math.random() * 2, sparkle: Math.random() > .82
+        x, y, px: x, py: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life, maxLife: life,
+        hue: hue + (Math.random() * 24 - 12),
+        size: style === "willow" ? 1.1 + Math.random() * 1.3 : 1 + Math.random() * 1.8,
+        drag: style === "willow" ? .982 : .986,
+        gravity: style === "willow" ? .045 : .035,
+        sparkle: Math.random() > .68,
+        style
       });
     }
   }
 
-  function animateFireworks(now) {
+  function launchRocket(x, targetY, count = 82, style) {
+    const startY = height + 12;
+    const travel = startY - targetY;
+    rockets.push({
+      x, y: startY, px: x, py: startY,
+      vx: (Math.random() - .5) * 1.1,
+      vy: -(5.8 + Math.random() * 1.8),
+      targetY, count,
+      style: style || ["peony", "ring", "willow"][Math.floor(Math.random() * 3)],
+      hue: [42, 190, 278, 338][Math.floor(Math.random() * 4)],
+      trail: [],
+      travel
+    });
+  }
+
+  function animateFireworks(frameTime) {
     ctx.clearRect(0, 0, width, height);
     const liveNow = previewTime === null ? Date.now() : previewTime;
     const fireworksActive = liveNow >= FIREWORKS_START && liveNow <= FIREWORKS_END;
+    const nearMidnight = liveNow >= NEW_YEAR - 20000 && liveNow <= NEW_YEAR + 20000;
 
-    if (!reducedMotion && fireworksActive && now - lastFirework > (liveNow >= NEW_YEAR - 20000 && liveNow <= NEW_YEAR + 20000 ? 420 : 1150)) {
-      launchFirework(width * (.16 + Math.random() * .68), height * (.13 + Math.random() * .34), liveNow >= NEW_YEAR - 20000 && liveNow <= NEW_YEAR + 20000 ? 75 : 48);
-      lastFirework = now;
+    if (!reducedMotion && fireworksActive && frameTime - lastFirework > (nearMidnight ? 620 : 1050)) {
+      const x = width * (.12 + Math.random() * .76);
+      const targetY = height * (.12 + Math.random() * .34);
+      launchRocket(x, targetY, nearMidnight ? 105 : 72);
+      if (nearMidnight && Math.random() > .35) {
+        launchRocket(width * (.18 + Math.random() * .64), height * (.16 + Math.random() * .28), 78);
+      }
+      lastFirework = frameTime;
     }
 
+    // 상승 중인 불꽃의 꼬리와 폭발 순간을 그립니다.
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.px = r.x; r.py = r.y;
+      r.x += r.vx; r.y += r.vy;
+      r.vy += .045;
+      r.trail.push({ x: r.x, y: r.y });
+      if (r.trail.length > 7) r.trail.shift();
+
+      if (r.trail.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(r.trail[0].x, r.trail[0].y);
+        for (let j = 1; j < r.trail.length; j++) ctx.lineTo(r.trail[j].x, r.trail[j].y);
+        ctx.strokeStyle = `hsla(${r.hue}, 100%, 76%, .72)`;
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = `hsl(${r.hue}, 100%, 70%)`;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff8df";
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = `hsl(${r.hue}, 100%, 70%)`;
+      ctx.fill();
+
+      if (r.y <= r.targetY || r.vy >= -.15) {
+        launchFirework(r.x, r.y, r.count, r.style);
+        // 폭발 중심에 짧은 빛 번짐을 추가합니다.
+        const glow = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 72);
+        glow.addColorStop(0, "rgba(255,245,210,.28)");
+        glow.addColorStop(1, "rgba(255,210,150,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(r.x - 72, r.y - 72, 144, 144);
+        rockets.splice(i, 1);
+      }
+    }
+
+    // 불꽃 입자는 중력과 공기 저항을 받아 퍼지고, 짧은 빛의 궤적을 남깁니다.
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx; p.y += p.vy; p.vx *= .985; p.vy = p.vy * .985 + .025; p.life--;
+      p.px = p.x; p.py = p.y;
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.gravity;
+      p.life--;
+
       const alpha = Math.max(0, p.life / p.maxLife);
       ctx.beginPath();
-      ctx.fillStyle = `hsla(${p.hue}, 95%, ${p.sparkle ? 88 : 68}%, ${alpha})`;
-      ctx.shadowBlur = p.sparkle ? 13 : 7;
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = `hsla(${p.hue}, 100%, ${p.sparkle ? 88 : 68}%, ${alpha * .82})`;
+      ctx.lineWidth = p.sparkle ? 1.6 : 1.05;
+      ctx.shadowBlur = p.sparkle ? 12 : 7;
       ctx.shadowColor = `hsla(${p.hue}, 100%, 70%, ${alpha})`;
-      ctx.arc(p.x, p.y, p.size * (p.sparkle ? 1.2 : 1), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
+
+      if (p.sparkle && Math.random() > .72) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.15, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,235,${alpha})`;
+        ctx.fill();
+      }
       if (p.life <= 0) particles.splice(i, 1);
     }
-    ctx.shadowBlur = 0;
-    if (particles.length > 1700) particles.splice(0, particles.length - 1700);
+    ctx.restore();
+
+    if (particles.length > 2600) particles.splice(0, particles.length - 2600);
     requestAnimationFrame(animateFireworks);
   }
 
