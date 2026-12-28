@@ -162,7 +162,7 @@
     rockets.push({
       x, y: startY, px: x, py: startY,
       vx: (Math.random() - .5) * 1.1,
-      vy: -(5.8 + Math.random() * 1.8),
+      vy: -Math.sqrt(2 * .045 * travel) * (.96 + Math.random() * .08),
       targetY, count,
       style: style || ["peony", "ring", "willow"][Math.floor(Math.random() * 3)],
       hue: [42, 190, 278, 338][Math.floor(Math.random() * 4)],
