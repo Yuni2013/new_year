@@ -25,7 +25,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const skyGeo = new THREE.SphereGeometry(850,48,32);
   const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, uniforms:{top:{value:new THREE.Color("#07152c")},mid:{value:new THREE.Color("#173653")},low:{value:new THREE.Color("#5a6175")},sunGlow:{value:0}}, vertexShader:`varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`, fragmentShader:`varying vec3 vPos; uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform float sunGlow; void main(){float h=normalize(vPos).y; vec3 c=mix(low,mid,smoothstep(-0.12,0.35,h)); c=mix(c,top,smoothstep(0.15,0.8,h)); float glow=exp(-pow((h+0.015)*5.0,2.0))*sunGlow; c=mix(c,vec3(1.0,0.52,0.32),glow*0.62); gl_FragColor=vec4(c,1.0);}`});
   const sky = new THREE.Mesh(skyGeo,skyMat); world.add(sky);
-  const oceanGeo = new THREE.PlaneGeometry(1800,1800,1,1);
+  const oceanGeo = new THREE.PlaneGeometry(1800,1800,160,160);
   // 절차적 파도·반사광·프레넬 효과를 사용하는 물 셰이더
   const oceanMat = new THREE.ShaderMaterial({
     uniforms:{
@@ -35,8 +35,18 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
       uSunStrength:{value:0}
     },
     vertexShader:`varying vec3 vWorldPosition;
+      uniform float uTime;
+      float waveHeight(vec2 p){
+        return sin(p.x*.035+uTime*1.15)*.85
+          +sin(p.y*.052-uTime*1.42)*.58
+          +sin((p.x+p.y)*.019+uTime*.72)*.92
+          +sin((p.x-p.y)*.071+uTime*1.8)*.22;
+      }
       void main(){
-        vec4 worldPosition=modelMatrix*vec4(position,1.0);
+        vec4 baseWorld=modelMatrix*vec4(position,1.0);
+        vec3 displaced=position;
+        displaced.z=waveHeight(baseWorld.xz);
+        vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
         vWorldPosition=worldPosition.xyz;
         gl_Position=projectionMatrix*viewMatrix*worldPosition;
       }`,
@@ -46,10 +56,10 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
       uniform vec3 uSunDirection;
       uniform float uSunStrength;
       float waveHeight(vec2 p){
-        return sin(p.x*.035+uTime*1.15)*.42
-          +sin(p.y*.052-uTime*1.42)*.28
-          +sin((p.x+p.y)*.019+uTime*.72)*.52
-          +sin((p.x-p.y)*.071+uTime*1.8)*.10;
+        return sin(p.x*.035+uTime*1.15)*.85
+          +sin(p.y*.052-uTime*1.42)*.58
+          +sin((p.x+p.y)*.019+uTime*.72)*.92
+          +sin((p.x-p.y)*.071+uTime*1.8)*.22;
       }
       void main(){
         vec2 p=vWorldPosition.xz;
@@ -65,12 +75,14 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
         float spec=pow(max(dot(normal,halfDir),0.0),100.0)*uSunStrength;
         float broadSpec=pow(max(dot(normal,halfDir),0.0),18.0)*uSunStrength*.18;
         float distanceFade=smoothstep(-1450.0,-100.0,vWorldPosition.z);
-        float ripple=sin(p.x*.11+p.y*.035+uTime*2.0)*.035;
+        float ripple=sin(p.x*.11+p.y*.035+uTime*2.0)*.07;
+        float crest=smoothstep(.65,1.65,h);
         vec3 deep=mix(uWaterColor,vec3(.015,.055,.085),.35);
         vec3 color=deep*(.72+diffuse*.34)+vec3(.10,.22,.27)*fresnel;
         color+=vec3(.95,.72,.48)*(spec+broadSpec);
-        color+=vec3(.10,.18,.21)*ripple;
-        color=mix(color,color*.72+vec3(.06,.10,.13),distanceFade*.55);
+        color+=vec3(.12,.22,.26)*ripple;
+        color=mix(color,vec3(.34,.49,.55),crest*.2);
+        color=mix(color,color*.82+vec3(.035,.065,.085),distanceFade*.22);
         gl_FragColor=vec4(color,1.0);
       }`
   });
@@ -89,6 +101,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2,48,32),moonMat); world.add(moonMesh);
   function makeSkyLabel(text){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.font="600 48px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="rgba(5,13,24,.72)";ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,488,104,22);ctx.fill();ctx.stroke();ctx.fillStyle="#fff4dc";ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=12;ctx.fillText(text,256,64);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sprite.scale.set(42,10.5,1);world.add(sprite);return sprite;}
   const sunLabel=makeSkyLabel("태양 · SUN"),moonLabel=makeSkyLabel("달 · MOON"),polarisLabel=makeSkyLabel("북극성 · POLARIS");
+  polarisLabel.scale.set(27,6.75,1);
+  const polarisMarker=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,8),new THREE.MeshBasicMaterial({color:0xffe6b0}));world.add(polarisMarker);
   const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
   for(let i=0;i<starCount;i++){const a=Math.random()*Math.PI*2, y=Math.random()*.98+.02, r=Math.sqrt(1-y*y); starPositions[i*3]=Math.cos(a)*r*780;starPositions[i*3+1]=y*780;starPositions[i*3+2]=Math.sin(a)*r*780;starSizes[i]=.7+Math.random()*1.8;}
   const starGeo=new THREE.BufferGeometry();starGeo.setAttribute("position",new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute("size",new THREE.BufferAttribute(starSizes,1));
@@ -120,7 +134,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
     sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLabel.position.copy(sunVec).add(new THREE.Vector3(0,20,0));sunLabel.visible=sunMesh.visible;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
-    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1;moonLabel.position.copy(moonMesh.position).add(new THREE.Vector3(0,13,0));moonLabel.visible=moonMesh.visible;moonMat.uniforms.uLightDir.value.copy(sunVec).sub(moonMesh.position).normalize();const polarisNow=equatorialToVector(37.95,89.26,date);polarisLabel.position.copy(polarisNow).add(new THREE.Vector3(0,16,0));polarisLabel.visible=polarisNow.y>0; 
+    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1;moonLabel.position.copy(moonMesh.position).add(new THREE.Vector3(0,13,0));moonLabel.visible=moonMesh.visible;moonMat.uniforms.uLightDir.value.copy(sunVec).sub(moonMesh.position).normalize();const polarisNow=equatorialToVector(37.95,89.26,date);polarisMarker.position.copy(polarisNow);polarisMarker.visible=polarisNow.y>0;polarisLabel.position.copy(polarisNow).add(new THREE.Vector3(0,8,0));polarisLabel.visible=polarisNow.y>0; 
     oceanMat.uniforms.uWaterColor.value.copy(new THREE.Color("#102c42").lerp(new THREE.Color("#58899a"),daylight).lerp(new THREE.Color("#b37d78"),twilight*.25));
     oceanMat.uniforms.uSunDirection.value.copy(sunVec).normalize();
     oceanMat.uniforms.uSunStrength.value=THREE.MathUtils.clamp((altitude+.12)/.5,0,1)*1.35;
@@ -238,6 +252,10 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     $("timeMode").textContent=timePlaying?"시간 흐름 재생 중":"선택한 시간";
   });
   $("timeSpeed").addEventListener("input",updateSpeedFromSlider);
+  function setPanelVisible(panelId,buttonId,visible,showText,hideText){const panel=$(panelId),button=$(buttonId);panel.classList.toggle("panel-hidden",!visible);button.setAttribute("aria-expanded",String(visible));button.textContent=visible?hideText:showText;}
+  $("toggleSkyData").addEventListener("click",()=>setPanelVisible("skyData","toggleSkyData", $("skyData").classList.contains("panel-hidden"),"정보창 보기","정보창 숨기기"));
+  $("toggleTimePanel").addEventListener("click",()=>setPanelVisible("timePanel","toggleTimePanel", $("timePanel").classList.contains("panel-hidden"),"시간 조절 보기","시간 조절 숨기기"));
+  if(matchMedia("(max-width:700px)").matches){setPanelVisible("skyData","toggleSkyData",false,"정보창 보기","정보창 숨기기");setPanelVisible("timePanel","toggleTimePanel",false,"시간 조절 보기","시간 조절 숨기기");}
   $("showStars").addEventListener("change",()=>{starMat.opacity=$("showStars").checked?1:0;});
   $("showConstellations").addEventListener("change",()=>{constellationGroup.visible=$("showConstellations").checked;});
   root.addEventListener("pointerdown",e=>{dragging=true;pointerX=e.clientX;pointerY=e.clientY;root.setPointerCapture(e.pointerId);});
