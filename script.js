@@ -117,9 +117,9 @@
     $("phaseCaption").textContent = copy[3];
 
     if (phase === "celebration" && !lastMidnightBurst && previewTime === null) {
-      launchFirework(width * .5, height * .39, 95);
-      launchFirework(width * .32, height * .3, 65);
-      launchFirework(width * .68, height * .3, 65);
+      launchRocket(width * .5, height * .24, 150, "peony");
+      launchRocket(width * .27, height * .31, 105, "ring");
+      launchRocket(width * .73, height * .29, 115, "willow");
       lastMidnightBurst = true;
     }
   }
@@ -283,6 +283,7 @@
     if (kind === "live") {
       previewTime = null;
       particles = [];
+      rockets = [];
       lastMidnightBurst = false;
       replayControls.hidden = true;
       replayButton.textContent = "연출 미리보기 ↗";
@@ -290,14 +291,16 @@
     }
     previewTime = times[kind];
     particles = [];
+    rockets = [];
     lastMidnightBurst = false;
     replayControls.hidden = false;
     replayButton.textContent = "미리보기 종료 ×";
     update(Date.now());
     if (kind === "midnight") {
-      launchFirework(width * .5, height * .36, 110);
-      launchFirework(width * .28, height * .27, 80);
-      launchFirework(width * .72, height * .27, 80);
+      launchRocket(width * .5, height * .22, 155, "peony");
+      launchRocket(width * .25, height * .29, 115, "ring");
+      launchRocket(width * .75, height * .27, 125, "willow");
+      launchRocket(width * .42, height * .36, 90, "peony");
     }
   }
 
