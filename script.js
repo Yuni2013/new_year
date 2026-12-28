@@ -80,7 +80,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   function moonPhase(date){const age=(date.getTime()/86400000-10957.5)%29.530588;const p=(age+29.530588)%29.530588;return p<1.85?"삭":p<7.38?"초승달":p<9.22?"상현달":p<14.76?"차오르는 달":p<16.61?"망":p<22.14?"기우는 달":p<23.99?"하현달":"그믐달";}
   function launchRocket(x,y){const target=height*(.12+Math.random()*.3);rockets.push({x,y:height+8,vy:-Math.sqrt((height+8-target)*.09),target,hue:[38,48,185,205,285,330][Math.floor(Math.random()*6)],age:0});}
   function burst(x,y,hue,amount=90){for(let i=0;i<amount;i++){const a=Math.random()*Math.PI*2,s=1.1+Math.random()*4.2,l=48+Math.random()*48;particles.push({x,y,px:x,py:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:l,max:l,hue,size:.8+Math.random()*1.7});}}
-  function fireworks(now){fx.clearRect(0,0,width,height);const active=now>=FIREWORKS_START&&now<=FIREWORKS_END;const climax=now>=NEW_YEAR-20000&&now<=NEW_YEAR+20000;
+  function fireworks(frameTime){fx.clearRect(0,0,width,height);const eventTime=selectedTime===null?Date.now():selectedTime.getTime();const active=eventTime>=FIREWORKS_START&&eventTime<=FIREWORKS_END;const climax=eventTime>=NEW_YEAR-20000&&eventTime<=NEW_YEAR+20000;
     if(active&&performance.now()-lastLaunch>(climax?450:1000)){launchRocket(width*(.12+Math.random()*.76));if(climax&&Math.random()>.35)launchRocket(width*(.2+Math.random()*.6));lastLaunch=performance.now();}
     fx.save();fx.globalCompositeOperation="lighter";
     for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.y+=r.vy;r.vy+=.045;r.age++;fx.beginPath();fx.arc(r.x,r.y,2,0,Math.PI*2);fx.fillStyle="#fff5d9";fx.shadowBlur=16;fx.shadowColor="hsl("+r.hue+" 100% 65%)";fx.fill();if(r.y<=r.target||r.vy>-.2){burst(r.x,r.y,r.hue,climax?145:90);rockets.splice(i,1);}}
