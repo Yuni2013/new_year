@@ -13,6 +13,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const fx = fxCanvas.getContext("2d");
   let width=innerWidth, height=innerHeight, dpr=Math.min(devicePixelRatio||1,2);
   let selectedTime = null, particles=[], rockets=[], lastLaunch=0, lastClockSecond=-1;
+  let timePlaying=false, timeSpeed=3600;
   let dragging=false, pointerX=0, pointerY=0, yaw=0, pitch=0, targetYaw=0, targetPitch=0, fov=68;
   const camera = new THREE.PerspectiveCamera(fov,width/height,.1,1800);
   camera.position.set(0,1.7,0);
@@ -59,7 +60,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const mid=new THREE.Color("#173653").lerp(new THREE.Color("#9ac1d0"),daylight).lerp(new THREE.Color("#ed9b79"),twilight*.55);
     const low=new THREE.Color("#46566c").lerp(new THREE.Color("#c9d6d4"),daylight).lerp(new THREE.Color("#f2b58b"),twilight*.7);
     skyMat.uniforms.top.value.copy(top);skyMat.uniforms.mid.value.copy(mid);skyMat.uniforms.low.value.copy(low);skyMat.uniforms.sunGlow.value=twilight;
-    starMat.opacity=THREE.MathUtils.clamp(1-daylight*1.5,0,1);starField.rotation.y=localSidereal(date);constion(date);
+    starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;starField.rotation.y=localSidereal(date);constion(date);
+    constellationGroup.visible=$("showConstellations").checked;
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
     sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
@@ -150,14 +152,50 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     updateWorldFireworks();
     requestAnimationFrame(fireworks);
   }
-  function applyTime(date){selectedTime=date;updateInputs(date);$("timeMode").textContent="선택한 시간";$("timeMode").style.color="#f3c58d";setSky(date);for(const item of [...worldRockets]){fireworksGroup.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.dispose();}worldRockets.length=0;for(const item of [...worldBursts]){fireworksGroup.remove(item.points);item.points.geometry.dispose();item.points.material.dispose();}worldBursts.length=0;}
-  function setLive(){selectedTime=null;const now=new Date();updateInputs(now);$("timeMode").textContent="실제 시간";$("timeMode").style.color="";setSky(now);}
+  function clearWorldFireworks(){
+    for(const item of [...worldRockets]){fireworksGroup.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.dispose();}
+    worldRockets.length=0;
+    for(const item of [...worldBursts]){fireworksGroup.remove(item.points);item.points.geometry.dispose();item.points.material.dispose();}
+    worldBursts.length=0;
+  }
+  function updatePlayButton(){
+    $("playTime").textContent=timePlaying?"Ⅱ 시간 흐름 멈춤":"▶ 시간 흐름 시작";
+    $("playTime").setAttribute("aria-pressed",String(timePlaying));
+  }
+  function applyTime(date){
+    selectedTime=date;timePlaying=false;updatePlayButton();updateInputs(date);
+    $("timeMode").textContent="선택한 시간";$("timeMode").style.color="#f3c58d";
+    setSky(date);clearWorldFireworks();
+  }
+  function setLive(){
+    selectedTime=null;timePlaying=false;updatePlayButton();const now=new Date();updateInputs(now);
+    $("timeMode").textContent="실제 시간";$("timeMode").style.color="";setSky(now);clearWorldFireworks();
+  }
   $("applyTime").addEventListener("click",()=>{const d=dateTimeToDate();if(!d||Number.isNaN(d.getTime()))return;applyTime(d);});
   $("liveTime").addEventListener("click",setLive);
+  $("playTime").addEventListener("click",()=>{
+    if(selectedTime===null)selectedTime=new Date();
+    timePlaying=!timePlaying;updatePlayButton();
+    $("timeMode").textContent=timePlaying?"시간 흐름 재생 중":"선택한 시간";
+  });
+  $("timeSpeed").addEventListener("change",e=>{timeSpeed=Number(e.target.value)||1;});
+  $("showStars").addEventListener("change",()=>{starMat.opacity=$("showStars").checked?1:0;});
+  $("showConstellations").addEventListener("change",()=>{constellationGroup.visible=$("showConstellations").checked;});
   root.addEventListener("pointerdown",e=>{dragging=true;pointerX=e.clientX;pointerY=e.clientY;root.setPointerCapture(e.pointerId);});
   root.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-pointerX,dy=e.clientY-pointerY;pointerX=e.clientX;pointerY=e.clientY;targetYaw-=dx*.004;targetPitch=Math.max(-1.35,Math.min(1.35,targetPitch+dy*.004));});
   root.addEventListener("pointerup",()=>dragging=false);root.addEventListener("pointercancel",()=>dragging=false);
   root.addEventListener("wheel",e=>{fov=THREE.MathUtils.clamp(fov+e.deltaY*.025,38,88);camera.fov=fov;camera.updateProjectionMatrix();},{passive:true});
   function render(){requestAnimationFrame(render);yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
-  window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);render();requestAnimationFrame(fireworks);setInterval(()=>{if(selectedTime===null){const d=new Date();if(d.getSeconds()!==lastClockSecond){lastClockSecond=d.getSeconds();setSky(d);}}},250);
+  window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);updatePlayButton();render();requestAnimationFrame(fireworks);
+  let previousTick=performance.now();
+  setInterval(()=>{
+    const nowPerf=performance.now(),elapsed=Math.min(1000,nowPerf-previousTick);previousTick=nowPerf;
+    if(selectedTime===null){
+      const d=new Date();
+      if(d.getSeconds()!==lastClockSecond){lastClockSecond=d.getSeconds();setSky(d);}
+    }else if(timePlaying){
+      selectedTime=new Date(selectedTime.getTime()+elapsed*timeSpeed);
+      updateInputs(selectedTime);setSky(selectedTime);
+    }
+  },200);
 })();
