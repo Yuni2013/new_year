@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <meta name="description" content="정동진의 밤바다에서 2027년 첫 해가 떠오르는 순간까지.">
+  <title>A New Beginning — 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="scene" id="scene" data-phase="night">
+    <div class="sky-glow" aria-hidden="true"></div>
+    <canvas id="skyCanvas" aria-hidden="true"></canvas>
+
+    <div class="stars" id="stars" aria-hidden="true"></div>
+    <div class="sun-halo" aria-hidden="true"></div>
+    <div class="sun" id="sun" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="A New Beginning 홈">A<span>.</span>NEW BEGINNING</a>
+      <div class="top-meta"><span class="live-dot"></span><span>JEONGDONGJIN, KOREA</span></div>
+    </header>
+
+    <section class="hero" aria-live="polite">
+      <p class="eyebrow" id="eyebrow">THE LAST NIGHT OF 2026</p>
+      <h1 id="headline">A NEW<br><em>BEGINNING</em></h1>
+      <p class="subline" id="subline">오래 기억될 새로운 시작을 기다리며</p>
+
+      <div class="countdown-wrap" id="countdownWrap">
+        <p class="countdown-label" id="countdownLabel">2027년이 시작되기까지</p>
+        <div class="countdown" id="countdown">
+          <div><strong id="days">00</strong><span>DAYS</span></div>
+          <i>:</i>
+          <div><strong id="hours">00</strong><span>HOURS</span></div>
+          <i>:</i>
+          <div><strong id="minutes">00</strong><span>MINUTES</span></div>
+          <i>:</i>
+          <div><strong id="seconds">00</strong><span>SECONDS</span></div>
+        </div>
+      </div>
+
+      <div class="sunrise-info" id="sunriseInfo">
+        <span class="sunrise-icon" aria-hidden="true">☼</span>
+        <span>FIRST SUNRISE</span>
+        <strong>07:39 <small>AM</small></strong>
+        <span class="info-divider"></span>
+        <span>JAN 01, 2027</span>
+      </div>
+    </section>
+
+    <div class="horizon" aria-hidden="true"></div>
+    <div class="ocean ocean-back" aria-hidden="true"></div>
+    <div class="ocean ocean-front" aria-hidden="true"></div>
+    <div class="sun-reflection" id="sunReflection" aria-hidden="true"></div>
+    <div class="shore-glow" aria-hidden="true"></div>
+
+    <footer class="bottom-bar">
+      <div class="bottom-location"><span>37°41′ N</span><span class="coordinate-dot">·</span><span>129°02′ E</span></div>
+      <p id="phaseCaption">A QUIET NIGHT, A BRIGHT TOMORROW</p>
+      <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="false" title="효과음 설정은 다음 업데이트에서 제공됩니다">SOUND <span>OFF</span></button>
+    </footer>
+
+    <button class="replay-button" id="replayButton" type="button">연출 미리보기 <span>↗</span></button>
+    <div class="replay-controls" id="replayControls" hidden>
+      <span>PREVIEW MODE</span>
+      <button type="button" id="replayNight">밤</button>
+      <button type="button" id="replayMidnight">자정</button>
+      <button type="button" id="replayDawn">여명</button>
+      <button type="button" id="replaySunrise">일출</button>
+      <button type="button" id="replayLive">실제 시간으로</button>
+    </div>
+    <div class="grain" aria-hidden="true"></div>
+  </main>
+</body>
+</html>
