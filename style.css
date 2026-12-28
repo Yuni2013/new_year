@@ -155,3 +155,8 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
  .sky-data { bottom:164px; }
  .sunrise-info { margin-top:18px; }
 }
+
+
+/* 평상시에는 중앙 타이틀을 숨기고 특별 이벤트 때만 표시 */
+.hero { display:none; }
+.scene.event-visible .hero { display:block; }
