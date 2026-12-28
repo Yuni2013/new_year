@@ -110,3 +110,48 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* 3D 천문 관측 화면 */
+#threeRoot { position:absolute; inset:0; z-index:0; overflow:hidden; cursor:grab; touch-action:none; }
+#threeRoot:active { cursor:grabbing; }
+#threeRoot canvas { display:block; width:100%; height:100%; }
+#skyCanvas { z-index:3; pointer-events:none; }
+.hero { z-index:5; pointer-events:none; }
+.sky-data { position:absolute; z-index:8; top:88px; left:5%; display:grid; gap:9px; min-width:150px; padding:13px 15px; border:1px solid rgba(255,255,255,.14); border-radius:12px; background:rgba(5,15,28,.34); backdrop-filter:blur(12px); }
+.sky-data div { display:flex; justify-content:space-between; gap:18px; align-items:center; }
+.sky-data span { color:rgba(238,241,245,.58); font-size:9px; letter-spacing:.08em; }
+.sky-data strong { color:#f5dfc1; font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+.clock-display strong { font-size:clamp(26px,4vw,42px); font-weight:400; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+.time-panel { position:absolute; z-index:10; right:5%; bottom:65px; width:min(320px,90vw); padding:14px; border:1px solid rgba(255,255,255,.2); border-radius:14px; background:rgba(5,15,28,.68); backdrop-filter:blur(18px); }
+.time-panel-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; color:#e9c18e; font-size:8px; letter-spacing:.2em; }
+.time-panel-heading span:last-child { color:rgba(255,255,255,.65); letter-spacing:.04em; }
+.time-fields { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.time-fields label { display:grid; gap:5px; color:rgba(255,255,255,.6); font-size:9px; }
+.time-fields input { width:100%; min-width:0; padding:8px 9px; border:1px solid rgba(255,255,255,.2); border-radius:7px; color:#fff; color-scheme:dark; background:rgba(255,255,255,.07); font:inherit; font-size:11px; }
+.time-actions { display:flex; gap:7px; margin-top:10px; }
+.time-actions button { flex:1; padding:8px 10px; border:1px solid rgba(255,255,255,.22); border-radius:8px; color:#fff; background:rgba(255,255,255,.08); font-size:10px; cursor:pointer; }
+.time-actions button:first-child { color:#17202b; border-color:#e9c18e; background:#e9c18e; }
+.time-help { margin:9px 0 0; color:rgba(255,255,255,.5); font-size:9px; line-height:1.5; }
+.look-hint { position:absolute; z-index:8; left:50%; bottom:28px; transform:translateX(-50%); color:rgba(255,255,255,.55); font-size:9px; letter-spacing:.06em; white-space:nowrap; pointer-events:none; }
+.bottom-bar { z-index:8; bottom:28px; }
+@media(max-width:700px) {
+ .hero { top:16%; }
+ .sky-data { top:auto; left:4%; bottom:175px; min-width:138px; padding:10px 11px; gap:7px; }
+ .sky-data span { font-size:8px; }
+ .sky-data strong { font-size:10px; }
+ .time-panel { right:4%; bottom:56px; width:min(280px,57vw); padding:10px; }
+ .time-panel-heading { margin-bottom:7px; }
+ .time-fields { gap:6px; }
+ .time-fields input { padding:7px 5px; font-size:10px; }
+ .time-actions { gap:5px; margin-top:7px; }
+ .time-actions button { padding:7px 5px; font-size:9px; }
+ .time-help { display:none; }
+ .look-hint { left:4%; bottom:18px; transform:none; font-size:8px; }
+ .bottom-bar { bottom:18px; }
+ .bottom-location { display:none; }
+}
+@media(max-width:430px) {
+ .time-panel { width:60vw; }
+ .sky-data { bottom:164px; }
+ .sunrise-info { margin-top:18px; }
+}
