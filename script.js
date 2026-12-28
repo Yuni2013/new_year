@@ -13,7 +13,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const fx = fxCanvas.getContext("2d");
   let width=innerWidth, height=innerHeight, dpr=Math.min(devicePixelRatio||1,2);
   let selectedTime = null, particles=[], rockets=[], lastLaunch=0, lastClockSecond=-1;
-  let timePlaying=false, timeSpeed=3600;
+  let timePlaying=false, timeSpeed=3600, previousFrame=performance.now(), lastSkyUpdate=0, lastConstellationUpdate=0;
   let dragging=false, pointerX=0, pointerY=0, yaw=0, pitch=0, targetYaw=0, targetPitch=0, fov=68;
   const camera = new THREE.PerspectiveCamera(fov,width/height,.1,1800);
   camera.position.set(0,1.7,0);
@@ -83,7 +83,12 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const ambient = new THREE.AmbientLight(0xffffff,.8); world.add(ambient);
   const sunLight = new THREE.DirectionalLight(0xffd4a1,1.4); world.add(sunLight);
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(9,24,16),new THREE.MeshBasicMaterial({color:"#fff0c8"})); world.add(sunMesh);
-  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2,20,16),new THREE.MeshBasicMaterial({color:"#dce7ef"})); world.add(moonMesh);
+  const moonMat = new THREE.ShaderMaterial({uniforms:{uLightDir:{value:new THREE.Vector3(1,0,0)}},
+    vertexShader:`varying vec3 vWorldNormal; void main(){vWorldNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`varying vec3 vWorldNormal;uniform vec3 uLightDir;void main(){float lit=dot(normalize(vWorldNormal),normalize(uLightDir));float edge=smoothstep(-.055,.055,lit);vec3 color=mix(vec3(.035,.045,.065),vec3(.78,.83,.88),edge);color*=.78+.22*max(lit,0.0);gl_FragColor=vec4(color,1.0);}`});
+  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2,48,32),moonMat); world.add(moonMesh);
+  function makeSkyLabel(text){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.font="600 48px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="rgba(5,13,24,.72)";ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,488,104,22);ctx.fill();ctx.stroke();ctx.fillStyle="#fff4dc";ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=12;ctx.fillText(text,256,64);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sprite.scale.set(42,10.5,1);world.add(sprite);return sprite;}
+  const sunLabel=makeSkyLabel("태양 · SUN"),moonLabel=makeSkyLabel("달 · MOON"),polarisLabel=makeSkyLabel("북극성 · POLARIS");
   const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
   for(let i=0;i<starCount;i++){const a=Math.random()*Math.PI*2, y=Math.random()*.98+.02, r=Math.sqrt(1-y*y); starPositions[i*3]=Math.cos(a)*r*780;starPositions[i*3+1]=y*780;starPositions[i*3+2]=Math.sin(a)*r*780;starSizes[i]=.7+Math.random()*1.8;}
   const starGeo=new THREE.BufferGeometry();starGeo.setAttribute("position",new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute("size",new THREE.BufferAttribute(starSizes,1));
@@ -110,12 +115,12 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const mid=new THREE.Color("#173653").lerp(new THREE.Color("#9ac1d0"),daylight).lerp(new THREE.Color("#ed9b79"),twilight*.55);
     const low=new THREE.Color("#46566c").lerp(new THREE.Color("#c9d6d4"),daylight).lerp(new THREE.Color("#f2b58b"),twilight*.7);
     skyMat.uniforms.top.value.copy(top);skyMat.uniforms.mid.value.copy(mid);skyMat.uniforms.low.value.copy(low);skyMat.uniforms.sunGlow.value=twilight;
-    starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;starField.rotation.y=localSidereal(date);constion(date);
+    starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;starField.rotation.y=localSidereal(date);if(date.getTime()-lastConstellationUpdate>1000){lastConstellationUpdate=date.getTime();constion(date);}
     constellationGroup.visible=$("showConstellations").checked;
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
-    sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
-    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1; 
+    sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLabel.position.copy(sunVec).add(new THREE.Vector3(0,20,0));sunLabel.visible=sunMesh.visible;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
+    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1;moonLabel.position.copy(moonMesh.position).add(new THREE.Vector3(0,13,0));moonLabel.visible=moonMesh.visible;moonMat.uniforms.uLightDir.value.copy(sunVec).sub(moonMesh.position).normalize();const polarisNow=equatorialToVector(37.95,89.26,date);polarisLabel.position.copy(polarisNow).add(new THREE.Vector3(0,16,0));polarisLabel.visible=polarisNow.y>0; 
     oceanMat.uniforms.uWaterColor.value.copy(new THREE.Color("#102c42").lerp(new THREE.Color("#58899a"),daylight).lerp(new THREE.Color("#b37d78"),twilight*.25));
     oceanMat.uniforms.uSunDirection.value.copy(sunVec).normalize();
     oceanMat.uniforms.uSunStrength.value=THREE.MathUtils.clamp((altitude+.12)/.5,0,1)*1.35;
@@ -210,6 +215,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     for(const item of [...worldBursts]){fireworksGroup.remove(item.points);item.points.geometry.dispose();item.points.material.dispose();}
     worldBursts.length=0;
   }
+  function formatSpeed(v){if(v<1)return "실시간의 "+v.toFixed(2)+"배";if(v<60)return "1초에 "+v.toFixed(1)+"초";if(v<3600)return "1초에 "+(v/60).toFixed(1)+"분";if(v<86400)return "1초에 "+(v/3600).toFixed(1)+"시간";return "1초에 "+(v/86400).toFixed(1)+"일";}
+  function updateSpeedFromSlider(){const value=Number($("timeSpeed").value);timeSpeed=.1*Math.pow(864000,value/1000);$("speedValue").textContent=formatSpeed(timeSpeed);}
   function updatePlayButton(){
     $("playTime").textContent=timePlaying?"Ⅱ 시간 흐름 멈춤":"▶ 시간 흐름 시작";
     $("playTime").setAttribute("aria-pressed",String(timePlaying));
@@ -230,7 +237,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     timePlaying=!timePlaying;updatePlayButton();
     $("timeMode").textContent=timePlaying?"시간 흐름 재생 중":"선택한 시간";
   });
-  $("timeSpeed").addEventListener("change",e=>{timeSpeed=Number(e.target.value)||1;});
+  $("timeSpeed").addEventListener("input",updateSpeedFromSlider);
   $("showStars").addEventListener("change",()=>{starMat.opacity=$("showStars").checked?1:0;});
   $("showConstellations").addEventListener("change",()=>{constellationGroup.visible=$("showConstellations").checked;});
   root.addEventListener("pointerdown",e=>{dragging=true;pointerX=e.clientX;pointerY=e.clientY;root.setPointerCapture(e.pointerId);});
@@ -238,17 +245,10 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   root.addEventListener("pointerup",()=>dragging=false);root.addEventListener("pointercancel",()=>dragging=false);
   root.addEventListener("wheel",e=>{fov=THREE.MathUtils.clamp(fov+e.deltaY*.025,38,88);camera.fov=fov;camera.updateProjectionMatrix();},{passive:true});
   const waterClock=new THREE.Clock();
-  function render(){requestAnimationFrame(render);oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
+  function render(){requestAnimationFrame(render);const nowPerf=performance.now(),elapsed=Math.min(100,nowPerf-previousFrame);previousFrame=nowPerf;
+    if(selectedTime===null){if(nowPerf-lastSkyUpdate>100){lastSkyUpdate=nowPerf;const d=new Date();setSky(d);updateInputs(d);}}
+    else if(timePlaying){selectedTime=new Date(selectedTime.getTime()+elapsed*timeSpeed);if(nowPerf-lastSkyUpdate>25){lastSkyUpdate=nowPerf;updateInputs(selectedTime);setSky(selectedTime);}}
+    oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
   window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);updatePlayButton();render();requestAnimationFrame(fireworks);
-  let previousTick=performance.now();
-  setInterval(()=>{
-    const nowPerf=performance.now(),elapsed=Math.min(1000,nowPerf-previousTick);previousTick=nowPerf;
-    if(selectedTime===null){
-      const d=new Date();
-      if(d.getSeconds()!==lastClockSecond){lastClockSecond=d.getSeconds();setSky(d);}
-    }else if(timePlaying){
-      selectedTime=new Date(selectedTime.getTime()+elapsed*timeSpeed);
-      updateInputs(selectedTime);setSky(selectedTime);
-    }
-  },200);
+  updateSpeedFromSlider();
 })();
