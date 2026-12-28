@@ -160,3 +160,13 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
 /* 평상시에는 중앙 타이틀을 숨기고 특별 이벤트 때만 표시 */
 .hero { display:none; }
 .scene.event-visible .hero { display:block; }
+
+/* 시간 가속 및 관측 표시 옵션 */
+.time-flow { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+.time-flow button,.time-flow select { width:100%; min-width:0; padding:8px 7px; border:1px solid rgba(255,255,255,.2); border-radius:8px; color:#fff; background:rgba(255,255,255,.08); font:inherit; font-size:10px; }
+.time-flow button[aria-pressed="true"] { color:#17202b; border-color:#e9c18e; background:#e9c18e; }
+.time-flow label { display:grid; gap:4px; color:rgba(255,255,255,.58); font-size:9px; }
+.time-flow select { color-scheme:dark; }
+.view-options { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; color:rgba(255,255,255,.7); font-size:9px; }
+.view-options label { display:flex; align-items:center; gap:5px; cursor:pointer; }
+.view-options input { accent-color:#e9c18e; }
