@@ -26,8 +26,58 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, uniforms:{top:{value:new THREE.Color("#07152c")},mid:{value:new THREE.Color("#173653")},low:{value:new THREE.Color("#5a6175")},sunGlow:{value:0}}, vertexShader:`varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`, fragmentShader:`varying vec3 vPos; uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform float sunGlow; void main(){float h=normalize(vPos).y; vec3 c=mix(low,mid,smoothstep(-0.12,0.35,h)); c=mix(c,top,smoothstep(0.15,0.8,h)); float glow=exp(-pow((h+0.015)*5.0,2.0))*sunGlow; c=mix(c,vec3(1.0,0.52,0.32),glow*0.62); gl_FragColor=vec4(c,1.0);}`});
   const sky = new THREE.Mesh(skyGeo,skyMat); world.add(sky);
   const oceanGeo = new THREE.PlaneGeometry(1800,1800,1,1);
-  const oceanMat = new THREE.MeshStandardMaterial({color:"#15394d",roughness:.27,metalness:.34,transparent:false});
-  const ocean = new THREE.Mesh(oceanGeo,oceanMat); ocean.rotation.x=-Math.PI/2; ocean.position.set(0,-.15,-350); world.add(ocean);
+  // 절차적 파도·반사광·프레넬 효과를 사용하는 물 셰이더
+  const oceanMat = new THREE.ShaderMaterial({
+    uniforms:{
+      uTime:{value:0},
+      uWaterColor:{value:new THREE.Color("#123b52")},
+      uSunDirection:{value:new THREE.Vector3(.2,.5,-1).normalize()},
+      uSunStrength:{value:0}
+    },
+    vertexShader:`varying vec3 vWorldPosition;
+      void main(){
+        vec4 worldPosition=modelMatrix*vec4(position,1.0);
+        vWorldPosition=worldPosition.xyz;
+        gl_Position=projectionMatrix*viewMatrix*worldPosition;
+      }`,
+    fragmentShader:`varying vec3 vWorldPosition;
+      uniform float uTime;
+      uniform vec3 uWaterColor;
+      uniform vec3 uSunDirection;
+      uniform float uSunStrength;
+      float waveHeight(vec2 p){
+        return sin(p.x*.035+uTime*1.15)*.42
+          +sin(p.y*.052-uTime*1.42)*.28
+          +sin((p.x+p.y)*.019+uTime*.72)*.52
+          +sin((p.x-p.y)*.071+uTime*1.8)*.10;
+      }
+      void main(){
+        vec2 p=vWorldPosition.xz;
+        float h=waveHeight(p);
+        float hx=waveHeight(p+vec2(.8,0.0));
+        float hz=waveHeight(p+vec2(0.0,.8));
+        vec3 normal=normalize(vec3(-(hx-h)/.8,1.0,-(hz-h)/.8));
+        vec3 viewDir=normalize(cameraPosition-vWorldPosition);
+        vec3 lightDir=normalize(uSunDirection);
+        float fresnel=pow(1.0-max(dot(normal,viewDir),0.0),3.0);
+        float diffuse=.45+.55*max(dot(normal,normalize(vec3(-.25,1.0,.15))),0.0);
+        vec3 halfDir=normalize(lightDir+viewDir);
+        float spec=pow(max(dot(normal,halfDir),0.0),100.0)*uSunStrength;
+        float broadSpec=pow(max(dot(normal,halfDir),0.0),18.0)*uSunStrength*.18;
+        float distanceFade=smoothstep(-1450.0,-100.0,vWorldPosition.z);
+        float ripple=sin(p.x*.11+p.y*.035+uTime*2.0)*.035;
+        vec3 deep=mix(uWaterColor,vec3(.015,.055,.085),.35);
+        vec3 color=deep*(.72+diffuse*.34)+vec3(.10,.22,.27)*fresnel;
+        color+=vec3(.95,.72,.48)*(spec+broadSpec);
+        color+=vec3(.10,.18,.21)*ripple;
+        color=mix(color,color*.72+vec3(.06,.10,.13),distanceFade*.55);
+        gl_FragColor=vec4(color,1.0);
+      }`
+  });
+  const ocean = new THREE.Mesh(oceanGeo,oceanMat);
+  ocean.rotation.x=-Math.PI/2;
+  ocean.position.set(0,-.15,-350);
+  world.add(ocean);
   const horizonLine = new THREE.Mesh(new THREE.BoxGeometry(1800,.35,1),new THREE.MeshBasicMaterial({color:"#b9a18b",transparent:true,opacity:.22}));
   horizonLine.position.set(0,0,-400); world.add(horizonLine);
   const ambient = new THREE.AmbientLight(0xffffff,.8); world.add(ambient);
@@ -66,7 +116,9 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
     sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
     const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1; 
-    oceanMat.color.copy(new THREE.Color("#102c42").lerp(new THREE.Color("#58899a"),daylight).lerp(new THREE.Color("#b37d78"),twilight*.25));
+    oceanMat.uniforms.uWaterColor.value.copy(new THREE.Color("#102c42").lerp(new THREE.Color("#58899a"),daylight).lerp(new THREE.Color("#b37d78"),twilight*.25));
+    oceanMat.uniforms.uSunDirection.value.copy(sunVec).normalize();
+    oceanMat.uniforms.uSunStrength.value=THREE.MathUtils.clamp((altitude+.12)/.5,0,1)*1.35;
     const rise=SunCalc.getTimes(date,LAT,LON).sunrise;const set=SunCalc.getTimes(date,LAT,LON).sunset;
     $("sunriseTime").textContent=Number.isNaN(rise.getTime())?"없음":timeParts(rise).slice(0,5);$("sunsetTime").textContent=Number.isNaN(set.getTime())?"없음":timeParts(set).slice(0,5);
     $("altitudeLabel").textContent=(alt*180/Math.PI).toFixed(1)+"°";$("azimuthLabel").textContent=sun.azDeg.toFixed(1)+"°";
@@ -185,7 +237,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   root.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-pointerX,dy=e.clientY-pointerY;pointerX=e.clientX;pointerY=e.clientY;targetYaw-=dx*.004;targetPitch=Math.max(-1.35,Math.min(1.35,targetPitch+dy*.004));});
   root.addEventListener("pointerup",()=>dragging=false);root.addEventListener("pointercancel",()=>dragging=false);
   root.addEventListener("wheel",e=>{fov=THREE.MathUtils.clamp(fov+e.deltaY*.025,38,88);camera.fov=fov;camera.updateProjectionMatrix();},{passive:true});
-  function render(){requestAnimationFrame(render);yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
+  const waterClock=new THREE.Clock();
+  function render(){requestAnimationFrame(render);oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
   window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);updatePlayButton();render();requestAnimationFrame(fireworks);
   let previousTick=performance.now();
   setInterval(()=>{
