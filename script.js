@@ -51,7 +51,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   function dateParts(date){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);}
   function timeParts(date){return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(date);}
   function clockParts(date){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(date);return Object.fromEntries(parts.map(p=>[p.type,p.value]));}
-  function dateTimeToDate(){const d=$("dateInput").value,t=$("timeInput").value;if(!d||!t)return null;return new Date(d+"T"+t+":00+09:00");}
+  function dateTimeToDate(){const d=$("dateInput").value,t=$("timeInput").value;if(!d||!t)return null;const normalizedTime=t.length===5?t+":00":t;const value=new Date(d+"T"+normalizedTime+"+09:00");return Number.isNaN(value.getTime())?null:value;}
   function updateInputs(date){const p=clockParts(date);$("dateInput").value=p.year+"-"+p.month+"-"+p.day;$("timeInput").value=p.hour+":"+p.minute+":"+p.second;}
   function sunPosition(date){const p=SunCalc.getPosition(date,LAT,LON);return {alt:p.altitude,az:p.azimuth,azDeg:(p.azimuth*180/Math.PI+180)%360};}
   function setSky(date){const sun=sunPosition(date), altitude=sun.alt;const daylight=THREE.MathUtils.clamp((altitude+0.12)/0.42,0,1);const twilight=THREE.MathUtils.clamp(1-Math.abs(altitude+.035)/.3,0,1);const night=1-daylight;
@@ -71,8 +71,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     $("moonLabel").textContent=moonPhase(date);
     const azDeg=(yaw*180/Math.PI+360)%360;const dirs=["북쪽","동쪽","남쪽","서쪽"];const idx=Math.round(azDeg/90)%4;$("directionLabel").textContent=dirs[idx];
     const phase=alt<-.12?"night":alt<-.01?"dawn":alt<.08?"sunrise":"day";sceneEl.dataset.phase=phase;
-    if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";$("phaseCaption").textContent="A NEW YEAR ABOVE JEONGDONGJIN";}
-    else{$("eyebrow").textContent="THE SKY ABOVE JEONGDONGJIN";$("headline").innerHTML="A NEW<br><em>BEGINNING</em>";$("subline").textContent="실제 시간에 따라 변화하는 정동진의 하늘";$("phaseCaption").textContent="DRAG TO LOOK AROUND THE SKY";}
+    if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){sceneEl.classList.add("event-visible");$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";$("phaseCaption").textContent="A NEW YEAR ABOVE JEONGDONGJIN";}
+    else{sceneEl.classList.remove("event-visible");$("phaseCaption").textContent="DRAG TO LOOK AROUND THE SKY";}
     const kst=dateParts(date);$("clock").textContent=timeParts(date);document.title=timeParts(date)+" — A New Beginning";
     return sun;
   }
