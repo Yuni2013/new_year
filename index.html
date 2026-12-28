@@ -57,14 +57,8 @@
       </div>
       <div class="time-flow">
         <button id="playTime" type="button" aria-pressed="false">▶ 시간 흐름 시작</button>
-        <label>시간 속도
-          <select id="timeSpeed">
-            <option value="1">1초 / 초</option>
-            <option value="60">1분 / 초</option>
-            <option value="600">10분 / 초</option>
-            <option value="3600" selected>1시간 / 초</option>
-            <option value="86400">1일 / 초</option>
-          </select>
+        <label class="speed-control">시간 흐름 속도 <strong id="speedValue">속도 조절</strong>
+          <input id="timeSpeed" type="range" min="0" max="1000" value="650" step="1">
         </label>
       </div>
       <div class="view-options">
