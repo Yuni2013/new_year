@@ -170,3 +170,9 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
 .view-options { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; color:rgba(255,255,255,.7); font-size:9px; }
 .view-options label { display:flex; align-items:center; gap:5px; cursor:pointer; }
 .view-options input { accent-color:#e9c18e; }
+
+/* 연속 시간 가속 슬라이더 */
+.time-flow { grid-template-columns: 1fr; }
+.speed-control { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; color:rgba(255,255,255,.65); font-size:9px; }
+.speed-control strong { color:#f2d5ae; font-size:10px; font-weight:500; }
+.speed-control input { grid-column:1 / -1; width:100%; accent-color:#e9c18e; cursor:pointer; }
