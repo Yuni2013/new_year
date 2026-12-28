@@ -78,16 +78,79 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   }
   function constion(date){setConstellations(date);}
   function moonPhase(date){const age=(date.getTime()/86400000-10957.5)%29.530588;const p=(age+29.530588)%29.530588;return p<1.85?"삭":p<7.38?"초승달":p<9.22?"상현달":p<14.76?"차오르는 달":p<16.61?"망":p<22.14?"기우는 달":p<23.99?"하현달":"그믐달";}
-  function launchRocket(x,y){const target=height*(.12+Math.random()*.3);rockets.push({x,y:height+8,vy:-Math.sqrt((height+8-target)*.09),target,hue:[38,48,185,205,285,330][Math.floor(Math.random()*6)],age:0});}
-  function burst(x,y,hue,amount=90){for(let i=0;i<amount;i++){const a=Math.random()*Math.PI*2,s=1.1+Math.random()*4.2,l=48+Math.random()*48;particles.push({x,y,px:x,py:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:l,max:l,hue,size:.8+Math.random()*1.7});}}
-  function fireworks(frameTime){fx.clearRect(0,0,width,height);const eventTime=selectedTime===null?Date.now():selectedTime.getTime();const active=eventTime>=FIREWORKS_START&&eventTime<=FIREWORKS_END;const climax=eventTime>=NEW_YEAR-20000&&eventTime<=NEW_YEAR+20000;
-    if(active&&performance.now()-lastLaunch>(climax?450:1000)){launchRocket(width*(.12+Math.random()*.76));if(climax&&Math.random()>.35)launchRocket(width*(.2+Math.random()*.6));lastLaunch=performance.now();}
-    fx.save();fx.globalCompositeOperation="lighter";
-    for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.y+=r.vy;r.vy+=.045;r.age++;fx.beginPath();fx.arc(r.x,r.y,2,0,Math.PI*2);fx.fillStyle="#fff5d9";fx.shadowBlur=16;fx.shadowColor="hsl("+r.hue+" 100% 65%)";fx.fill();if(r.y<=r.target||r.vy>-.2){burst(r.x,r.y,r.hue,climax?145:90);rockets.splice(i,1);}}
-    for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.px=p.x;p.py=p.y;p.x+=p.vx;p.y+=p.vy;p.vx*=.986;p.vy=p.vy*.986+.035;p.life--;const a=Math.max(0,p.life/p.max);fx.beginPath();fx.moveTo(p.px,p.py);fx.lineTo(p.x,p.y);fx.strokeStyle="hsla("+p.hue+",100%,72%,"+a+")";fx.lineWidth=p.size;fx.shadowBlur=9;fx.shadowColor="hsl("+p.hue+" 100% 65%)";fx.stroke();if(p.life<=0)particles.splice(i,1);}
-    fx.restore();requestAnimationFrame(fireworks);
+  // 불꽃놀이는 화면 캔버스가 아닌 3D 월드 공간에 생성한다.
+  const fireworksGroup = new THREE.Group();
+  world.add(fireworksGroup);
+  const fireworkColors = [0xffc857,0xff6b6b,0x8bd3ff,0xc6a0ff,0xff91c8,0xffffff];
+  let lastWorldLaunch = 0;
+  function worldDirection(az,alt=0){
+    return new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));
   }
-  function applyTime(date){selectedTime=date;updateInputs(date);$("timeMode").textContent="선택한 시간";$("timeMode").style.color="#f3c58d";setSky(date);particles=[];rockets=[];}
+  function launchWorldRocket(){
+    const az = (Math.random()-.5)*1.55;
+    const direction = worldDirection(az,0);
+    const targetAlt = .22 + Math.random()*.35;
+    const start = direction.clone().multiplyScalar(330);
+    const target = worldDirection(az,targetAlt).multiplyScalar(330);
+    const color = fireworkColors[Math.floor(Math.random()*fireworkColors.length)];
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.8,8,6),new THREE.MeshBasicMaterial({color}));
+    mesh.position.copy(start);
+    fireworksGroup.add(mesh);
+    worldRockets.push({mesh,start,target,color,progress:0,speed:.012+Math.random()*.006});
+  }
+  const worldRockets = [];
+  const worldBursts = [];
+  function createWorldBurst(position,color,amount=110){
+    const positions = new Float32Array(amount*3);
+    const velocities = [];
+    for(let i=0;i<amount;i++){
+      positions[i*3]=position.x;positions[i*3+1]=position.y;positions[i*3+2]=position.z;
+      const v = new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1).normalize().multiplyScalar(1.1+Math.random()*2.5);
+      velocities.push(v);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
+    const material = new THREE.PointsMaterial({color,size:4.2,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+    const points = new THREE.Points(geometry,material);
+    fireworksGroup.add(points);
+    worldBursts.push({points,velocities,age:0,life:105});
+  }
+  function updateWorldFireworks(){
+    const eventTime=selectedTime===null?Date.now():selectedTime.getTime();
+    const active=eventTime>=FIREWORKS_START&&eventTime<=FIREWORKS_END;
+    const climax=eventTime>=NEW_YEAR-20000&&eventTime<=NEW_YEAR+20000;
+    if(active&&performance.now()-lastWorldLaunch>(climax?480:1050)){
+      launchWorldRocket();
+      if(climax&&Math.random()>.35)launchWorldRocket();
+      lastWorldLaunch=performance.now();
+    }
+    for(let i=worldRockets.length-1;i>=0;i--){
+      const r=worldRockets[i];r.progress=Math.min(1,r.progress+r.speed);
+      r.mesh.position.lerpVectors(r.start,r.target,r.progress);
+      if(r.progress>=1){
+        createWorldBurst(r.mesh.position,r.color,climax?155:105);
+        fireworksGroup.remove(r.mesh);r.mesh.geometry.dispose();r.mesh.material.dispose();worldRockets.splice(i,1);
+      }
+    }
+    for(let i=worldBursts.length-1;i>=0;i--){
+      const b=worldBursts[i];b.age++;
+      const attr=b.points.geometry.attributes.position;
+      for(let j=0;j<b.velocities.length;j++){
+        const v=b.velocities[j];v.y-=.018;
+        attr.array[j*3]+=v.x;attr.array[j*3+1]+=v.y;attr.array[j*3+2]+=v.z;
+        v.multiplyScalar(.985);
+      }
+      attr.needsUpdate=true;b.points.material.opacity=Math.max(0,1-b.age/b.life);
+      if(b.age>=b.life){
+        fireworksGroup.remove(b.points);b.points.geometry.dispose();b.points.material.dispose();worldBursts.splice(i,1);
+      }
+    }
+  }
+  function fireworks(){
+    updateWorldFireworks();
+    requestAnimationFrame(fireworks);
+  }
+  function applyTime(date){selectedTime=date;updateInputs(date);$("timeMode").textContent="선택한 시간";$("timeMode").style.color="#f3c58d";setSky(date);for(const item of [...worldRockets]){fireworksGroup.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.dispose();}worldRockets.length=0;for(const item of [...worldBursts]){fireworksGroup.remove(item.points);item.points.geometry.dispose();item.points.material.dispose();}worldBursts.length=0;}
   function setLive(){selectedTime=null;const now=new Date();updateInputs(now);$("timeMode").textContent="실제 시간";$("timeMode").style.color="";setSky(now);}
   $("applyTime").addEventListener("click",()=>{const d=dateTimeToDate();if(!d||Number.isNaN(d.getTime()))return;applyTime(d);});
   $("liveTime").addEventListener("click",setLive);
