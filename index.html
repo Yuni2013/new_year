@@ -34,7 +34,7 @@
         <span class="info-divider"></span><span>일몰</span><strong id="sunsetTime">--:--</strong>
       </div>
     </section>
-    <aside class="sky-data" aria-live="polite">
+    <aside class="sky-data" id="skyData" aria-live="polite">
       <div><span>관측 방향</span><strong id="directionLabel">남쪽</strong></div>
       <div><span>태양 고도</span><strong id="altitudeLabel">--°</strong></div>
       <div><span>태양 방위각</span><strong id="azimuthLabel">--°</strong></div>
@@ -45,7 +45,7 @@
       <div class="bottom-location"><span>37°41′ N</span><span class="coordinate-dot">·</span><span>129°02′ E</span></div>
       <p id="phaseCaption">DRAG TO LOOK AROUND THE SKY</p>
     </footer>
-    <section class="time-panel" aria-label="날짜와 시간 조절">
+    <section class="time-panel" id="timePanel" aria-label="날짜와 시간 조절">
       <div class="time-panel-heading"><span>TIME CONTROL</span><span id="timeMode">실제 시간</span></div>
       <div class="time-fields">
         <label>날짜<input id="dateInput" type="date"></label>
@@ -67,6 +67,10 @@
       </div>
       <p class="time-help">날짜와 시간을 바꾸거나 시간을 빠르게 흘려보내며 하늘의 변화를 관찰할 수 있어요.</p>
     </section>
+    <div class="panel-toggles" aria-label="화면 패널 표시 설정">
+      <button id="toggleSkyData" type="button" aria-controls="skyData" aria-expanded="true">정보창 숨기기</button>
+      <button id="toggleTimePanel" type="button" aria-controls="timePanel" aria-expanded="true">시간 조절 숨기기</button>
+    </div>
     <div class="look-hint" id="lookHint">드래그하여 하늘 둘러보기 · 휠로 시야각 조절</div>
     <div class="grain" aria-hidden="true"></div>
   </main>
