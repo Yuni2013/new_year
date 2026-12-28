@@ -55,7 +55,23 @@
         <button id="applyTime" type="button">시간 적용</button>
         <button id="liveTime" type="button">현재 시간으로</button>
       </div>
-      <p class="time-help">날짜와 시간을 바꾸면 해당 시점의 하늘을 관찰할 수 있어요.</p>
+      <div class="time-flow">
+        <button id="playTime" type="button" aria-pressed="false">▶ 시간 흐름 시작</button>
+        <label>시간 속도
+          <select id="timeSpeed">
+            <option value="1">1초 / 초</option>
+            <option value="60">1분 / 초</option>
+            <option value="600">10분 / 초</option>
+            <option value="3600" selected>1시간 / 초</option>
+            <option value="86400">1일 / 초</option>
+          </select>
+        </label>
+      </div>
+      <div class="view-options">
+        <label><input id="showStars" type="checkbox" checked> 별 표시</label>
+        <label><input id="showConstellations" type="checkbox" checked> 별자리 선 표시</label>
+      </div>
+      <p class="time-help">날짜와 시간을 바꾸거나 시간을 빠르게 흘려보내며 하늘의 변화를 관찰할 수 있어요.</p>
     </section>
     <div class="look-hint" id="lookHint">드래그하여 하늘 둘러보기 · 휠로 시야각 조절</div>
     <div class="grain" aria-hidden="true"></div>
