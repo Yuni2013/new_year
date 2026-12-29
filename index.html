@@ -16,10 +16,6 @@
   <main class="scene" id="scene" data-phase="night">
     <div id="threeRoot" aria-label="정동진의 3D 하늘. 드래그하여 주변 하늘을 둘러볼 수 있습니다."></div>
     <canvas id="skyCanvas" aria-hidden="true"></canvas>
-    <header class="topbar">
-      <a class="wordmark" href="#" aria-label="A New Beginning 홈">A<span>.</span>NEW BEGINNING</a>
-      <div class="top-meta"><span class="live-dot"></span><span>JEONGDONGJIN, KOREA</span></div>
-    </header>
     <section class="hero" aria-live="polite">
       <p class="eyebrow" id="eyebrow">THE SKY ABOVE JEONGDONGJIN</p>
       <h1 id="headline">A NEW<br><em>BEGINNING</em></h1>
@@ -40,10 +36,6 @@
       <div><span>태양 방위각</span><strong id="azimuthLabel">--°</strong></div>
       <div><span>달의 위상</span><strong id="moonLabel">계산 중</strong></div>
     </aside>
-    <footer class="bottom-bar">
-      <div class="bottom-location"><span>37°41′ N</span><span class="coordinate-dot">·</span><span>129°02′ E</span></div>
-      <p id="phaseCaption">DRAG TO LOOK AROUND THE SKY</p>
-    </footer>
     <section class="time-panel" id="timePanel" aria-label="날짜와 시간 조절">
       <div class="time-panel-heading"><span>TIME CONTROL</span><span id="timeMode">실제 시간</span></div>
       <div class="time-fields">
@@ -70,7 +62,6 @@
       <button id="toggleSkyData" type="button" aria-controls="skyData" aria-expanded="true">정보창 숨기기</button>
       <button id="toggleTimePanel" type="button" aria-controls="timePanel" aria-expanded="true">시간 조절 숨기기</button>
     </div>
-    <div class="look-hint" id="lookHint">드래그하여 하늘 둘러보기 · 휠로 시야각 조절</div>
     <div class="grain" aria-hidden="true"></div>
   </main>
 </body>
