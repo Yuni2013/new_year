@@ -16,7 +16,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   let timePlaying=false, timeSpeed=3600, previousFrame=performance.now(), lastSkyUpdate=0, lastConstellationUpdate=0;
   let dragging=false, pointerX=0, pointerY=0, yaw=0, pitch=0, targetYaw=0, targetPitch=0, fov=68;
   const camera = new THREE.PerspectiveCamera(fov,width/height,.1,1800);
-  camera.position.set(0,1.7,0);
+  camera.position.set(0,10,0);\n  pitch=targetPitch=0.035;
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(dpr); renderer.setSize(width,height); renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
@@ -25,8 +25,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const skyGeo = new THREE.SphereGeometry(850,48,32);
   const skyMat = new THREE.ShaderMaterial({side:THREE.BackSide, uniforms:{top:{value:new THREE.Color("#07152c")},mid:{value:new THREE.Color("#173653")},low:{value:new THREE.Color("#5a6175")},sunGlow:{value:0}}, vertexShader:`varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`, fragmentShader:`varying vec3 vPos; uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform float sunGlow; void main(){float h=normalize(vPos).y; vec3 c=mix(low,mid,smoothstep(-0.12,0.35,h)); c=mix(c,top,smoothstep(0.15,0.8,h)); float glow=exp(-pow((h+0.015)*5.0,2.0))*sunGlow; c=mix(c,vec3(1.0,0.52,0.32),glow*0.62); gl_FragColor=vec4(c,1.0);}`});
   const sky = new THREE.Mesh(skyGeo,skyMat); world.add(sky);
-  const oceanGeo = new THREE.PlaneGeometry(1800,1800,160,160);
-  // 절차적 파도·반사광·프레넬 효과를 사용하는 물 셰이더
+  const oceanGeo = new THREE.PlaneGeometry(1800,1800,220,220);
+  // 불규칙한 다중 방향 파도와 자연스러운 바다 반사 셰이더
   const oceanMat = new THREE.ShaderMaterial({
     uniforms:{
       uTime:{value:0},
@@ -37,10 +37,12 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     vertexShader:`varying vec3 vWorldPosition;
       uniform float uTime;
       float waveHeight(vec2 p){
-        return sin(p.x*.035+uTime*1.15)*.85
-          +sin(p.y*.052-uTime*1.42)*.58
-          +sin((p.x+p.y)*.019+uTime*.72)*.92
-          +sin((p.x-p.y)*.071+uTime*1.8)*.22;
+        float warp=sin(p.x*.012+uTime*.19)*7.0+cos(p.y*.016-uTime*.16)*5.0;
+        vec2 q=p+vec2(warp,warp*.63);
+        return sin(dot(q,vec2(.031,.012))+uTime*.72)*.72
+          +sin(dot(q,vec2(-.014,.043))-uTime*.91)*.48
+          +sin(dot(q,vec2(.052,-.027))+uTime*1.13)*.24
+          +sin(dot(q,vec2(.008,.019))-uTime*.48)*.16;
       }
       void main(){
         vec4 baseWorld=modelMatrix*vec4(position,1.0);
@@ -56,58 +58,59 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
       uniform vec3 uSunDirection;
       uniform float uSunStrength;
       float waveHeight(vec2 p){
-        return sin(p.x*.035+uTime*1.15)*.85
-          +sin(p.y*.052-uTime*1.42)*.58
-          +sin((p.x+p.y)*.019+uTime*.72)*.92
-          +sin((p.x-p.y)*.071+uTime*1.8)*.22;
+        float warp=sin(p.x*.012+uTime*.19)*7.0+cos(p.y*.016-uTime*.16)*5.0;
+        vec2 q=p+vec2(warp,warp*.63);
+        return sin(dot(q,vec2(.031,.012))+uTime*.72)*.72
+          +sin(dot(q,vec2(-.014,.043))-uTime*.91)*.48
+          +sin(dot(q,vec2(.052,-.027))+uTime*1.13)*.24
+          +sin(dot(q,vec2(.008,.019))-uTime*.48)*.16;
       }
       float hash21(vec2 p){
         p=fract(p*vec2(123.34,456.21));
         p+=dot(p,p+45.32);
         return fract(p.x*p.y);
       }
+      float noise21(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        return mix(mix(hash21(i),hash21(i+vec2(1.0,0.0)),f.x),
+          mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),f.x),f.y);
+      }
       void main(){
         vec2 p=vWorldPosition.xz;
         float h=waveHeight(p);
-        float hx=waveHeight(p+vec2(.65,0.0));
-        float hz=waveHeight(p+vec2(0.0,.65));
-        vec3 normal=normalize(vec3(-(hx-h)/.65,1.0,-(hz-h)/.65));
+        float hx=waveHeight(p+vec2(.8,0.0));
+        float hz=waveHeight(p+vec2(0.0,.8));
+        vec3 normal=normalize(vec3(-(hx-h)/.8,1.0,-(hz-h)/.8));
         vec3 viewDir=normalize(cameraPosition-vWorldPosition);
         vec3 lightDir=normalize(uSunDirection);
         vec3 reflected=reflect(-viewDir,normal);
-        float fresnel=pow(1.0-max(dot(normal,viewDir),0.0),4.0);
-        float diffuse=.62+.38*max(dot(normal,normalize(vec3(-.25,1.0,.15))),0.0);
+        float fresnel=pow(1.0-max(dot(normal,viewDir),0.0),4.2);
+        float diffuse=.58+.42*max(dot(normal,normalize(vec3(-.25,1.0,.15))),0.0);
         vec3 halfDir=normalize(lightDir+viewDir);
-        float spec=pow(max(dot(normal,halfDir),0.0),150.0)*uSunStrength;
-        float broadSpec=pow(max(dot(normal,halfDir),0.0),28.0)*uSunStrength*.32;
-        float distanceFade=smoothstep(-1450.0,-100.0,vWorldPosition.z);
-        // 잔물결의 가느다란 반사 줄무늬와 작은 반짝임
-        float bandsA=sin(p.x*.19+p.y*.055+uTime*2.1);
-        float bandsB=sin(p.y*.24-p.x*.035-uTime*1.65);
-        float rippleLines=smoothstep(.58,.96,bandsA*.58+bandsB*.42);
-        float grain=hash21(floor(p*1.7+uTime*.12));
-        float glints=rippleLines*(.35+grain*.65)*uSunStrength;
-        float crest=smoothstep(.7,1.7,h);
-        // 반사 방향에 따라 하늘색이 달라지는 간이 환경 반사
-        float reflectedHeight=clamp(reflected.y*.5+.5,0.0,1.0);
-        vec3 reflectedSky=mix(vec3(.035,.075,.105),vec3(.27,.39,.46),smoothstep(.35,.85,reflectedHeight));
-        reflectedSky=mix(reflectedSky,vec3(.72,.53,.39),pow(max(dot(reflected,lightDir),0.0),24.0)*uSunStrength*.65);
-        vec3 deep=mix(uWaterColor,vec3(.008,.027,.045),.42);
+        float sunSpec=pow(max(dot(normal,halfDir),0.0),115.0)*uSunStrength;
+        float softSpec=pow(max(dot(normal,halfDir),0.0),24.0)*uSunStrength*.22;
+        float fineNoise=noise21(p*.11+vec2(uTime*.035,-uTime*.021));
+        float broadNoise=noise21(p*.026+vec2(-uTime*.012,uTime*.009));
+        float streak=pow(max(0.0,sin(p.x*.17+p.y*.061+fineNoise*2.2+uTime*.7)),13.0);
+        float glint=streak*smoothstep(.48,.82,fineNoise)*uSunStrength;
+        float shimmer=(fineNoise*.55+broadNoise*.45);
+        vec3 reflectedSky=mix(vec3(.018,.055,.085),vec3(.34,.52,.61),smoothstep(.18,.88,reflected.y*.5+.5));
+        reflectedSky=mix(reflectedSky,vec3(.78,.67,.53),pow(max(dot(reflected,lightDir),0.0),18.0)*uSunStrength*.55);
+        vec3 deep=mix(uWaterColor,vec3(.006,.026,.047),.3);
         vec3 color=deep*(.72+diffuse*.3);
-        color=mix(color,reflectedSky,fresnel*.78);
-        color+=vec3(.96,.78,.58)*(spec+broadSpec+glints*.24);
-        color+=vec3(.10,.19,.23)*rippleLines*.16;
-        color=mix(color,vec3(.42,.57,.62),crest*.12);
-        color=mix(color,color*.9+vec3(.018,.035,.05),distanceFade*.18);
+        color+=vec3(.018,.045,.061)*(shimmer-.45);
+        color=mix(color,reflectedSky,fresnel*.72);
+        color+=vec3(.93,.84,.68)*(sunSpec+softSpec+glint*.22);
+        float distanceFade=smoothstep(1500.0,80.0,length(vWorldPosition.xz-cameraPosition.xz));
+        color=mix(color,vec3(.30,.46,.54),distanceFade*.12);
         gl_FragColor=vec4(color,1.0);
       }`
   });
   const ocean = new THREE.Mesh(oceanGeo,oceanMat);
   ocean.rotation.x=-Math.PI/2;
-  ocean.position.set(0,-.15,-350);
+  ocean.position.set(0,-1.8,-350);
   world.add(ocean);
-  const horizonLine = new THREE.Mesh(new THREE.BoxGeometry(1800,.35,1),new THREE.MeshBasicMaterial({color:"#b9a18b",transparent:true,opacity:.22}));
-  horizonLine.position.set(0,0,-400); world.add(horizonLine);
   const ambient = new THREE.AmbientLight(0xffffff,.8); world.add(ambient);
   const sunLight = new THREE.DirectionalLight(0xffd4a1,1.4); world.add(sunLight);
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(9,24,16),new THREE.MeshBasicMaterial({color:"#fff0c8"})); world.add(sunMesh);
@@ -115,9 +118,18 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     vertexShader:`varying vec3 vWorldNormal; void main(){vWorldNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader:`varying vec3 vWorldNormal;uniform vec3 uLightDir;void main(){float lit=dot(normalize(vWorldNormal),normalize(uLightDir));float edge=smoothstep(-.055,.055,lit);vec3 color=mix(vec3(.035,.045,.065),vec3(.78,.83,.88),edge);color*=.78+.22*max(lit,0.0);gl_FragColor=vec4(color,1.0);}`});
   const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2,48,32),moonMat); world.add(moonMesh);
-  function makeSkyLabel(text){const canvas=document.createElement("canvas");canvas.width=640;canvas.height=160;const ctx=canvas.getContext("2d");ctx.font="700 60px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="rgba(5,13,24,.78)";ctx.strokeStyle="rgba(255,255,255,.38)";ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(12,12,616,136,26);ctx.fill();ctx.stroke();ctx.fillStyle="#fff4dc";ctx.shadowColor="rgba(0,0,0,.85)";ctx.shadowBlur=14;ctx.fillText(text,320,80);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sprite.scale.set(52,13,1);world.add(sprite);return sprite;}
+  function makeSkyLabel(text){
+    const canvas=document.createElement("canvas");canvas.width=960;canvas.height=240;
+    const ctx=canvas.getContext("2d");ctx.font="700 104px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillStyle="rgba(5,13,24,.84)";ctx.strokeStyle="rgba(255,255,255,.48)";ctx.lineWidth=5;
+    ctx.beginPath();ctx.roundRect(12,12,936,216,34);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#fff7e8";ctx.shadowColor="rgba(0,0,0,.95)";ctx.shadowBlur=20;ctx.fillText(text,480,120);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.scale.set(82,20.5,1);world.add(sprite);return sprite;
+  }
   const sunLabel=makeSkyLabel("태양 · SUN"),moonLabel=makeSkyLabel("달 · MOON"),polarisLabel=makeSkyLabel("북극성 · POLARIS");
-  polarisLabel.scale.set(42,10.5,1);
+  polarisLabel.scale.set(82,20.5,1);
   const polarisMarker=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,8),new THREE.MeshBasicMaterial({color:0xffe6b0}));world.add(polarisMarker);
   const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
   for(let i=0;i<starCount;i++){const a=Math.random()*Math.PI*2, y=Math.random()*.98+.02, r=Math.sqrt(1-y*y); starPositions[i*3]=Math.cos(a)*r*780;starPositions[i*3+1]=y*780;starPositions[i*3+2]=Math.sin(a)*r*780;starSizes[i]=.7+Math.random()*1.8;}
