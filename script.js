@@ -12,8 +12,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const sceneEl = $("scene"), root = $("threeRoot"), fxCanvas = $("skyCanvas");
   const fx = fxCanvas.getContext("2d");
   let width=innerWidth, height=innerHeight, dpr=Math.min(devicePixelRatio||1,2);
-  let selectedTime = null, particles=[], rockets=[], lastLaunch=0, lastClockSecond=-1;
-  let timePlaying=false, timeSpeed=3600, previousFrame=performance.now(), lastSkyUpdate=0, lastConstellationUpdate=0;
+  let selectedTime = new Date(), particles=[], rockets=[], lastLaunch=0, lastClockSecond=-1;
+  let timePlaying=true, timeSpeed=1, previousFrame=performance.now(), lastSkyUpdate=0, lastConstellationUpdate=0;
   let dragging=false, pointerX=0, pointerY=0, yaw=0, pitch=0, targetYaw=0, targetPitch=0, fov=68;
   const camera = new THREE.PerspectiveCamera(fov,width/height,.1,1800);
   camera.position.set(0,10,0);
@@ -127,10 +127,10 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     ctx.fillStyle="#fff7e8";ctx.shadowColor="rgba(0,0,0,.95)";ctx.shadowBlur=20;ctx.fillText(text,480,120);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
-    sprite.scale.set(82,20.5,1);world.add(sprite);return sprite;
+    sprite.scale.set(64,16,1);world.add(sprite);return sprite;
   }
   const sunLabel=makeSkyLabel("태양 · SUN"),moonLabel=makeSkyLabel("달 · MOON"),polarisLabel=makeSkyLabel("북극성 · POLARIS");
-  polarisLabel.scale.set(82,20.5,1);
+  polarisLabel.scale.set(64,16,1);
   const polarisMarker=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,8),new THREE.MeshBasicMaterial({color:0xffe6b0}));world.add(polarisMarker);
   const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
   for(let i=0;i<starCount;i++){const a=Math.random()*Math.PI*2, y=Math.random()*.98+.02, r=Math.sqrt(1-y*y); starPositions[i*3]=Math.cos(a)*r*780;starPositions[i*3+1]=y*780;starPositions[i*3+2]=Math.sin(a)*r*780;starSizes[i]=.7+Math.random()*1.8;}
@@ -164,7 +164,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
     sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLabel.position.copy(sunVec).add(new THREE.Vector3(0,20,0));sunLabel.visible=sunMesh.visible;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
-    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1;moonLabel.position.copy(moonMesh.position).add(new THREE.Vector3(0,13,0));moonLabel.visible=moonMesh.visible;moonMat.uniforms.uLightDir.value.copy(sunVec).sub(moonMesh.position).normalize();const polarisNow=equatorialToVector(37.95,89.26,date);polarisMarker.position.copy(polarisNow);polarisMarker.visible=polarisNow.y>0;polarisLabel.position.copy(polarisNow).add(new THREE.Vector3(0,8,0));polarisLabel.visible=polarisNow.y>0; 
+    const mp=SunCalc.getMoonPosition(date,LAT,LON);const maz=mp.azimuth+Math.PI;moonMesh.position.set(Math.sin(maz)*Math.cos(mp.altitude)*680,Math.sin(mp.altitude)*680,-Math.cos(maz)*Math.cos(mp.altitude)*680);moonMesh.visible=mp.altitude>-0.1;moonLabel.position.copy(moonMesh.position).add(new THREE.Vector3(0,13,0));moonLabel.visible=moonMesh.visible;moonMat.uniforms.uLightDir.value.copy(sunVec).sub(moonMesh.position).normalize();const polarisNow=equatorialToVector(37.95,89.26,date);polarisMarker.position.copy(polarisNow);polarisMarker.visible=polarisNow.y>0;polarisLabel.position.copy(polarisNow).add(new THREE.Vector3(0,27,0));polarisLabel.visible=polarisNow.y>0; 
     oceanMat.uniforms.uWaterColor.value.copy(new THREE.Color("#102c42").lerp(new THREE.Color("#58899a"),daylight).lerp(new THREE.Color("#b37d78"),twilight*.25));
     oceanMat.uniforms.uSunDirection.value.copy(sunVec).normalize();
     oceanMat.uniforms.uSunStrength.value=THREE.MathUtils.clamp((altitude+.12)/.5,0,1)*1.35;
@@ -298,5 +298,5 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     else if(timePlaying){selectedTime=new Date(selectedTime.getTime()+elapsed*timeSpeed);if(nowPerf-lastSkyUpdate>25){lastSkyUpdate=nowPerf;updateInputs(selectedTime);setSky(selectedTime);}}
     oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;updateDirectionLabel();camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
   window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);updatePlayButton();render();requestAnimationFrame(fireworks);
-  updateSpeedFromSlider();
+  $("timeSpeed").value="168";updateSpeedFromSlider();$("timeMode").textContent="시간 흐름 재생 중";
 })();
