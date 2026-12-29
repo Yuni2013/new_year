@@ -174,8 +174,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     $("moonLabel").textContent=moonPhase(date);
     updateDirectionLabel();
     const phase=alt<-.12?"night":alt<-.01?"dawn":alt<.08?"sunrise":"day";sceneEl.dataset.phase=phase;
-    if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){sceneEl.classList.add("event-visible");$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";$("phaseCaption").textContent="A NEW YEAR ABOVE JEONGDONGJIN";}
-    else{sceneEl.classList.remove("event-visible");$("phaseCaption").textContent="DRAG TO LOOK AROUND THE SKY";}
+    if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){sceneEl.classList.add("event-visible");$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";}
+    else{sceneEl.classList.remove("event-visible");}
     const kst=dateParts(date);$("clock").textContent=timeParts(date);document.title=timeParts(date)+" — A New Beginning";
     return sun;
   }
