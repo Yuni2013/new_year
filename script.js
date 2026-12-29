@@ -153,6 +153,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   function dateTimeToDate(){const d=$("dateInput").value,t=$("timeInput").value;if(!d||!t)return null;const normalizedTime=t.length===5?t+":00":t;const value=new Date(d+"T"+normalizedTime+"+09:00");return Number.isNaN(value.getTime())?null:value;}
   function updateInputs(date){const p=clockParts(date);$("dateInput").value=p.year+"-"+p.month+"-"+p.day;$("timeInput").value=p.hour+":"+p.minute+":"+p.second;}
   function sunPosition(date){const p=SunCalc.getPosition(date,LAT,LON);return {alt:p.altitude,az:p.azimuth,azDeg:(p.azimuth*180/Math.PI+180)%360};}
+  function updateDirectionLabel(){const azDeg=(-yaw*180/Math.PI+360)%360;const dirs=["북쪽","동쪽","남쪽","서쪽"];const idx=Math.round(azDeg/90)%4;const label=$("directionLabel");if(label)label.textContent=dirs[idx];}
   function setSky(date){const sun=sunPosition(date), altitude=sun.alt;const daylight=THREE.MathUtils.clamp((altitude+0.12)/0.42,0,1);const twilight=THREE.MathUtils.clamp(1-Math.abs(altitude+.035)/.3,0,1);const night=1-daylight;
     const top=new THREE.Color("#07152c").lerp(new THREE.Color("#5790b5"),daylight).lerp(new THREE.Color("#b26f70"),twilight*.42);
     const mid=new THREE.Color("#173653").lerp(new THREE.Color("#9ac1d0"),daylight).lerp(new THREE.Color("#ed9b79"),twilight*.55);
@@ -171,7 +172,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     $("sunriseTime").textContent=Number.isNaN(rise.getTime())?"없음":timeParts(rise).slice(0,5);$("sunsetTime").textContent=Number.isNaN(set.getTime())?"없음":timeParts(set).slice(0,5);
     $("altitudeLabel").textContent=(alt*180/Math.PI).toFixed(1)+"°";$("azimuthLabel").textContent=sun.azDeg.toFixed(1)+"°";
     $("moonLabel").textContent=moonPhase(date);
-    const azDeg=(yaw*180/Math.PI+360)%360;const dirs=["북쪽","동쪽","남쪽","서쪽"];const idx=Math.round(azDeg/90)%4;$("directionLabel").textContent=dirs[idx];
+    updateDirectionLabel();
     const phase=alt<-.12?"night":alt<-.01?"dawn":alt<.08?"sunrise":"day";sceneEl.dataset.phase=phase;
     if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){sceneEl.classList.add("event-visible");$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";$("phaseCaption").textContent="A NEW YEAR ABOVE JEONGDONGJIN";}
     else{sceneEl.classList.remove("event-visible");$("phaseCaption").textContent="DRAG TO LOOK AROUND THE SKY";}
@@ -295,7 +296,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   function render(){requestAnimationFrame(render);const nowPerf=performance.now(),elapsed=Math.min(100,nowPerf-previousFrame);previousFrame=nowPerf;
     if(selectedTime===null){if(nowPerf-lastSkyUpdate>100){lastSkyUpdate=nowPerf;const d=new Date();setSky(d);updateInputs(d);}}
     else if(timePlaying){selectedTime=new Date(selectedTime.getTime()+elapsed*timeSpeed);if(nowPerf-lastSkyUpdate>25){lastSkyUpdate=nowPerf;updateInputs(selectedTime);setSky(selectedTime);}}
-    oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
+    oceanMat.uniforms.uTime.value=waterClock.getElapsedTime();yaw+=(targetYaw-yaw)*.12;pitch+=(targetPitch-pitch)*.12;updateDirectionLabel();camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(world,camera);}
   window.addEventListener("resize",resize);resize();const now=new Date();updateInputs(now);setSky(now);updatePlayButton();render();requestAnimationFrame(fireworks);
   updateSpeedFromSlider();
 })();
