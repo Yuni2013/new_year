@@ -132,8 +132,6 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
 .time-actions button { flex:1; padding:8px 10px; border:1px solid rgba(255,255,255,.22); border-radius:8px; color:#fff; background:rgba(255,255,255,.08); font-size:10px; cursor:pointer; }
 .time-actions button:first-child { color:#17202b; border-color:#e9c18e; background:#e9c18e; }
 .time-help { margin:9px 0 0; color:rgba(255,255,255,.5); font-size:9px; line-height:1.5; }
-.look-hint { position:absolute; z-index:8; left:50%; bottom:28px; transform:translateX(-50%); color:rgba(255,255,255,.55); font-size:9px; letter-spacing:.06em; white-space:nowrap; pointer-events:none; }
-.bottom-bar { z-index:8; bottom:28px; }
 @media(max-width:700px) {
  .hero { top:16%; }
  .sky-data { top:auto; left:4%; bottom:175px; min-width:138px; padding:10px 11px; gap:7px; }
@@ -146,8 +144,6 @@ h1 em { color: #f1d3ae; font-style: normal; font-weight: 400; }
  .time-actions { gap:5px; margin-top:7px; }
  .time-actions button { padding:7px 5px; font-size:9px; }
  .time-help { display:none; }
- .look-hint { left:4%; bottom:18px; transform:none; font-size:8px; }
- .bottom-bar { bottom:18px; }
  .bottom-location { display:none; }
 }
 @media(max-width:430px) {
