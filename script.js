@@ -17,7 +17,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   let dragging=false, pointerX=0, pointerY=0, yaw=0, pitch=0, targetYaw=0, targetPitch=0, fov=68;
   const camera = new THREE.PerspectiveCamera(fov,width/height,.1,1800);
   camera.position.set(0,10,0);
-  pitch=targetPitch=0.035;
+  pitch=targetPitch=-0.045;
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   renderer.setPixelRatio(dpr); renderer.setSize(width,height); renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
