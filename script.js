@@ -133,7 +133,8 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   polarisLabel.scale.set(64,16,1);
   const polarisMarker=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,8),new THREE.MeshBasicMaterial({color:0xffe6b0}));world.add(polarisMarker);
   const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
-  for(let i=0;i<starCount;i++){const a=Math.random()*Math.PI*2, y=Math.random()*.98+.02, r=Math.sqrt(1-y*y); starPositions[i*3]=Math.cos(a)*r*780;starPositions[i*3+1]=y*780;starPositions[i*3+2]=Math.sin(a)*r*780;starSizes[i]=.7+Math.random()*1.8;}
+  const starRA=new Float32Array(starCount),starDec=new Float32Array(starCount);
+  for(let i=0;i<starCount;i++){starRA[i]=Math.random()*360;starDec[i]=Math.asin(Math.random()*2-1)*180/Math.PI;starSizes[i]=.7+Math.random()*1.8;}
   const starGeo=new THREE.BufferGeometry();starGeo.setAttribute("position",new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute("size",new THREE.BufferAttribute(starSizes,1));
   const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:.9});
   const starField=new THREE.Points(starGeo,starMat);world.add(starField);
@@ -159,7 +160,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const mid=new THREE.Color("#173653").lerp(new THREE.Color("#9ac1d0"),daylight).lerp(new THREE.Color("#ed9b79"),twilight*.55);
     const low=new THREE.Color("#46566c").lerp(new THREE.Color("#c9d6d4"),daylight).lerp(new THREE.Color("#f2b58b"),twilight*.7);
     skyMat.uniforms.top.value.copy(top);skyMat.uniforms.mid.value.copy(mid);skyMat.uniforms.low.value.copy(low);skyMat.uniforms.sunGlow.value=twilight;
-    starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;starField.rotation.y=localSidereal(date);if(performance.now()-lastConstellationUpdate>1000){lastConstellationUpdate=performance.now();constion(date);}
+    starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;for(let i=0;i<starCount;i++){const v=equatorialToVector(starRA[i],starDec[i],date);starPositions[i*3]=v.x;starPositions[i*3+1]=v.y;starPositions[i*3+2]=v.z;}starGeo.attributes.position.needsUpdate=true;if(performance.now()-lastConstellationUpdate>1000){lastConstellationUpdate=performance.now();constion(date);}
     constellationGroup.visible=$("showConstellations").checked;
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
@@ -176,7 +177,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const phase=alt<-.12?"night":alt<-.01?"dawn":alt<.08?"sunrise":"day";sceneEl.dataset.phase=phase;
     if(date.getTime()>=NEW_YEAR&&date.getTime()<FIREWORKS_END){sceneEl.classList.add("event-visible");$("eyebrow").textContent="HELLO, 2027";$("headline").innerHTML="HAPPY<br><em>NEW YEAR</em>";$("subline").textContent="2027년, 새로운 시작을 축하합니다";}
     else{sceneEl.classList.remove("event-visible");}
-    const kst=dateParts(date);$("clock").textContent=timeParts(date);document.title=timeParts(date)+" — A New Beginning";
+    const kst=dateParts(date);$("clock").textContent=timeParts(date);document.title="sky";
     return sun;
   }
   function constion(date){setConstellations(date);}
