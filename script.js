@@ -139,14 +139,49 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:.9});
   const starField=new THREE.Points(starGeo,starMat);world.add(starField);
   const constellationGroup=new THREE.Group();world.add(constellationGroup);
-  const constellationLines=[
-    [[101.3, -16.7],[95.9,-25.0],[88.8,7.4],[81.3,6.3]],
-    [[78.6,38.8],[84.1,9.9],[79.2,46.0],[75.5,40.0]],
-    [[113.6,31.9],[116.3,28.0],[111.8,8.3],[104.7,-8.2]]
+  // 주요 별의 적경(RA), 적위(Dec)를 이용한 계절별 별자리 안내선.
+  // 별자리 선은 대표적인 밝은 별을 연결한 관측용 도식이다.
+  const constellationDefs=[
+    {name:"오리온자리",stars:[[88.79,7.4],[81.28,6.35],[83.0,-0.3],[84.05,-1.2],[85.19,-1.9],[86.94,-9.7],[78.63,-8.2]],edges:[[0,1],[0,2],[1,2],[2,3],[3,4],[2,5],[4,6],[5,6]]},
+    {name:"황소자리",stars:[[68.98,16.5],[56.75,24.1],[63.6,28.0],[81.57,28.6],[84.41,21.1]],edges:[[1,2],[2,3],[3,4],[4,0],[0,2]]},
+    {name:"쌍둥이자리",stars:[[113.65,31.9],[116.33,28.0],[99.43,16.4],[95.74,22.5],[106.03,20.6],[110.03,21.98]],edges:[[0,2],[2,4],[4,5],[1,3],[3,4]]},
+    {name:"큰개자리",stars:[[101.287,-16.7],[95.67,-17.96],[104.66,-28.97],[107.1,-26.39],[111.02,-29.3]],edges:[[1,0],[0,2],[2,3],[3,4]]},
+    {name:"사자자리",stars:[[152.09,11.97],[146.46,23.77],[168.53,20.52],[177.26,14.57],[177.26,-0.82],[148.19,-8.75]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]},
+    {name:"전갈자리",stars:[[247.35,-26.43],[240.08,-22.62],[252.54,-34.29],[263.4,-37.1],[264.33,-42.99],[241.36,-19.8]],edges:[[5,1],[1,0],[0,2],[2,3],[3,4]]},
+    {name:"백조자리",stars:[[310.36,45.28],[305.56,40.26],[292.68,27.96],[296.24,45.13],[292.68,51.73]],edges:[[0,1],[1,2],[2,3],[3,0],[0,4]]},
+    {name:"거문고자리",stars:[[279.23,38.78],[281.19,37.6],[282.52,33.36],[276.99,33.36]],edges:[[0,1],[1,2],[2,3],[3,0]]},
+    {name:"카시오페이아자리",stars:[[10.13,56.54],[2.29,59.15],[14.18,60.72],[21.45,60.24],[28.6,63.67]],edges:[[0,1],[1,2],[2,3],[3,4]]},
+    {name:"큰곰자리",stars:[[165.93,61.75],[165.46,56.38],[178.46,53.69],[183.86,57.03],[193.51,55.96],[200.98,54.93],[206.89,49.31]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,2]]}
   ];
   function equatorialToVector(raDeg,decDeg,date){const ra=raDeg*Math.PI/180,dec=decDeg*Math.PI/180;const lst=localSidereal(date);const ha=lst-ra;const lat=LAT*Math.PI/180;const alt=Math.asin(Math.sin(dec)*Math.sin(lat)+Math.cos(dec)*Math.cos(lat)*Math.cos(ha));const az=Math.atan2(-Math.sin(ha)*Math.cos(dec),Math.sin(dec)*Math.cos(lat)-Math.cos(dec)*Math.sin(lat)*Math.cos(ha));return new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(760);}
   function localSidereal(date){const jd=date.getTime()/86400000+2440587.5;let t=(jd-2451545)/36525;let gmst=280.46061837+360.98564736629*(jd-2451545)+.000387933*t*t-t*t*t/38710000;return ((gmst+LON)%360+360)%360*Math.PI/180;}
-  function setConstellations(date){while(constellationGroup.children.length)constellationGroup.remove(constellationGroup.children[0]);const visible=constellationLines.map(line=>line.map(([ra,dec])=>equatorialToVector(ra,dec,date)));for(const line of visible){const g=new THREE.BufferGeometry().setFromPoints(line);const m=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x9dc9e7,transparent:true,opacity:.35}));constellationGroup.add(m);}}
+  const constellationObjects=constellationDefs.map(def=>{
+    const group=new THREE.Group();
+    const positions=new Float32Array(def.edges.length*6);
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
+    const line=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0x9dc9e7,transparent:true,opacity:.62}));
+    const label=makeSkyLabel(def.name);
+    label.scale.set(38,9.5,1);
+    group.add(line,label);constellationGroup.add(group);
+    return {def,group,positions,geometry,label};
+  });
+  function setConstellations(date){
+    for(const item of constellationObjects){
+      const points=item.def.stars.map(([ra,dec])=>equatorialToVector(ra,dec,date));
+      let visibleCount=0;
+      item.def.edges.forEach(([a,b],i)=>{
+        const p=points[a],q=points[b],offset=i*6;
+        item.positions[offset]=p.x;item.positions[offset+1]=p.y;item.positions[offset+2]=p.z;
+        item.positions[offset+3]=q.x;item.positions[offset+4]=q.y;item.positions[offset+5]=q.z;
+        if(p.y>0&&q.y>0)visibleCount++;
+      });
+      item.geometry.attributes.position.needsUpdate=true;
+      const center=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).multiplyScalar(1/points.length);
+      item.label.position.copy(center).add(new THREE.Vector3(0,18,0));
+      item.group.visible=center.y>0&&visibleCount>0;
+    }
+  }
   function resize(){width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();fxCanvas.width=width*dpr;fxCanvas.height=height*dpr;fxCanvas.style.width=width+"px";fxCanvas.style.height=height+"px";fx.setTransform(dpr,0,0,dpr,0,0);}
   function dateParts(date){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);}
   function timeParts(date){return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(date);}
@@ -161,7 +196,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     const low=new THREE.Color("#46566c").lerp(new THREE.Color("#c9d6d4"),daylight).lerp(new THREE.Color("#f2b58b"),twilight*.7);
     skyMat.uniforms.top.value.copy(top);skyMat.uniforms.mid.value.copy(mid);skyMat.uniforms.low.value.copy(low);skyMat.uniforms.sunGlow.value=twilight;
     starMat.opacity=$("showStars").checked?THREE.MathUtils.clamp(1-daylight*1.5,0,1):0;for(let i=0;i<starCount;i++){const v=equatorialToVector(starRA[i],starDec[i],date);starPositions[i*3]=v.x;starPositions[i*3+1]=v.y;starPositions[i*3+2]=v.z;}starGeo.attributes.position.needsUpdate=true;if(performance.now()-lastConstellationUpdate>1000){lastConstellationUpdate=performance.now();constion(date);}
-    constellationGroup.visible=$("showConstellations").checked;
+    constellationGroup.visible=$("showConstellations").checked&&altitude<=0.02;
     const sp=SunCalc.getPosition(date,LAT,LON);const az=sp.azimuth+Math.PI;const alt=sp.altitude;
     const sunVec=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(700);
     sunMesh.position.copy(sunVec);sunMesh.visible=alt>-0.12;sunLabel.position.copy(sunVec).add(new THREE.Vector3(0,20,0));sunLabel.visible=sunMesh.visible;sunLight.position.copy(sunVec);sunLight.intensity=daylight*1.6;
