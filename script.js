@@ -181,7 +181,7 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     return sun;
   }
   function constion(date){setConstellations(date);}
-  function moonPhase(date){const age=(date.getTime()/86400000-10957.5)%29.530588;const p=(age+29.530588)%29.530588;return p<1.85?"삭":p<7.38?"초승달":p<9.22?"상현달":p<14.76?"차오르는 달":p<16.61?"망":p<22.14?"기우는 달":p<23.99?"하현달":"그믐달";}
+  function moonPhase(date){const p=SunCalc.getMoonIllumination(date).phase;return p<0.03||p>=0.97?"삭":p<0.22?"초승달":p<0.28?"상현달":p<0.47?"차오르는 달":p<0.53?"망":p<0.72?"기우는 달":p<0.78?"하현달":"그믐달";}
   // 불꽃놀이는 화면 캔버스가 아닌 3D 월드 공간에 생성한다.
   const fireworksGroup = new THREE.Group();
   world.add(fireworksGroup);
