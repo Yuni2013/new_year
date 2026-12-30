@@ -132,12 +132,6 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
   const sunLabel=makeSkyLabel("태양 · SUN"),moonLabel=makeSkyLabel("달 · MOON"),polarisLabel=makeSkyLabel("북극성 · POLARIS");
   polarisLabel.scale.set(78,19.5,1);
   const polarisMarker=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,8),new THREE.MeshBasicMaterial({color:0xffe6b0}));world.add(polarisMarker);
-  const starCount=1800, starPositions=new Float32Array(starCount*3), starSizes=new Float32Array(starCount);
-  const starRA=new Float32Array(starCount),starDec=new Float32Array(starCount);
-  for(let i=0;i<starCount;i++){starRA[i]=Math.random()*360;starDec[i]=Math.asin(Math.random()*2-1)*180/Math.PI;starSizes[i]=.7+Math.random()*1.8;}
-  const starGeo=new THREE.BufferGeometry();starGeo.setAttribute("position",new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute("size",new THREE.BufferAttribute(starSizes,1));
-  const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:.9});
-  const starField=new THREE.Points(starGeo,starMat);world.add(starField);
   const constellationGroup=new THREE.Group();world.add(constellationGroup);
   // 주요 별의 적경(RA), 적위(Dec)를 이용한 계절별 별자리 안내선.
   // 별자리 선은 대표적인 밝은 별을 연결한 관측용 도식이다.
@@ -162,6 +156,65 @@ import SunCalc from "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/+esm";
     {name:"물병자리",stars:[[322.89,-5.57],[331.45,-0.32],[343.66,-15.82],[335.41,-7.78]],edges:[[0,3],[3,1],[1,2]]},
     {name:"물고기자리",stars:[[22.87,15.35],[11.90,3.28],[2.10,2.76],[359.80,6.86]],edges:[[0,1],[1,2],[2,3]]}
   ];
+  // 실제 주요 항성의 적경(RA), 적위(Dec), 화면상 상대 밝기(크기).
+  // 별자리 정의에 포함된 별도 합쳐 같은 좌표의 별이 중복 표시되지 않게 한다.
+  const brightStarCatalog=[
+    [101.287,-16.716,3.2], // 시리우스
+    [95.988,-52.696,2.8], // 카노푸스
+    [213.915,19.182,2.8], // 아르크투루스
+    [279.235,38.784,3.0], // 베가
+    [79.172,45.998,2.8], // 카펠라
+    [78.634,-8.202,2.8], // 리겔
+    [114.825,5.225,2.5], // 프로키온
+    [88.793,7.407,2.8], // 베텔게우스
+    [24.429,-57.237,2.7], // 아케르나르
+    [210.956,-60.373,2.8], // 하다르
+    [297.696,8.868,2.7], // 알타이르
+    [68.980,16.509,2.6], // 알데바란
+    [247.352,-26.432,2.8], // 안타레스
+    [201.298,-11.161,2.8], // 스피카
+    [116.329,28.026,2.5], // 폴룩스
+    [344.413,-29.622,2.7], // 포말하우트
+    [310.358,45.280,2.8], // 데네브
+    [152.093,11.967,2.7], // 레굴루스
+    [113.650,31.888,2.4], // 카스토르
+    [81.283,6.350,2.3], // 벨라트릭스
+    [84.053,-1.202,2.5], // 알닐람
+    [86.939,-9.670,2.4], // 알니탁
+    [83.002,-0.299,2.4], // 민타카
+    [182.090,-50.722,2.4], // 아크룩스
+    [186.650,-63.099,2.3], // 미모사
+    [191.930,-59.689,2.3], // 가크룩스
+    [193.507,55.960,2.2], // 메그레즈
+    [165.932,61.751,2.3], // 두베
+    [200.981,54.925,2.3], // 미자르
+    [14.177,60.717,2.4], // 감마 카시오페이아
+    [2.295,59.150,2.3], // 카시오페이아 베타
+    [281.193,37.606,2.3], // 쉘리아크
+    [282.520,33.363,2.3], // 술라파트
+    [322.890,-5.571,2.2], // 사달멜리크
+    [331.446,-0.320,2.2], // 사달수드
+    [22.870,15.345,2.1], // 하말
+    [31.793,23.462,2.0], // 셰라탄
+    [326.760,-16.127,2.1], // 데네브 알게디
+    [275.248,-29.828,2.2], // 카우스 메디아
+    [283.816,-26.296,2.2] // 눈키
+  ];
+  const starCatalog=[];
+  const starKeys=new Set();
+  for(const star of [...brightStarCatalog,...constellationDefs.flatMap(def=>def.stars.map(([ra,dec])=>[ra,dec,1.65]))]){
+    const key=star[0].toFixed(3)+","+star[1].toFixed(3);
+    if(!starKeys.has(key)){starKeys.add(key);starCatalog.push(star);}
+  }
+  const starCount=starCatalog.length;
+  const starPositions=new Float32Array(starCount*3),starSizes=new Float32Array(starCount);
+  const starRA=new Float32Array(starCount),starDec=new Float32Array(starCount);
+  starCatalog.forEach(([ra,dec,size],i)=>{starRA[i]=ra;starDec[i]=dec;starSizes[i]=size;});
+  const starGeo=new THREE.BufferGeometry();
+  starGeo.setAttribute("position",new THREE.BufferAttribute(starPositions,3));
+  starGeo.setAttribute("size",new THREE.BufferAttribute(starSizes,1));
+  const starMat=new THREE.PointsMaterial({color:0xffffff,size:2.1,sizeAttenuation:false,transparent:true,opacity:.9});
+  const starField=new THREE.Points(starGeo,starMat);world.add(starField);
   function equatorialToVector(raDeg,decDeg,date){const ra=raDeg*Math.PI/180,dec=decDeg*Math.PI/180;const lst=localSidereal(date);const ha=lst-ra;const lat=LAT*Math.PI/180;const alt=Math.asin(Math.sin(dec)*Math.sin(lat)+Math.cos(dec)*Math.cos(lat)*Math.cos(ha));const az=Math.atan2(-Math.sin(ha)*Math.cos(dec),Math.sin(dec)*Math.cos(lat)-Math.cos(dec)*Math.sin(lat)*Math.cos(ha));return new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)).multiplyScalar(760);}
   function localSidereal(date){const jd=date.getTime()/86400000+2440587.5;let t=(jd-2451545)/36525;let gmst=280.46061837+360.98564736629*(jd-2451545)+.000387933*t*t-t*t*t/38710000;return ((gmst+LON)%360+360)%360*Math.PI/180;}
   const constellationObjects=constellationDefs.map(def=>{
